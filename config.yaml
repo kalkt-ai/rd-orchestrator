@@ -1,0 +1,27 @@
+# Конфигурация оркестратора (v1.0, dry-run — решение D3).
+# Реальный провайдер подключается после 25.12; базой ключи не требуются.
+
+provider: dry-run          # dry-run | openai | ... (любая среда из разрешённых куратором)
+mode: dry-run
+timeout_sec: 30            # таймаут на агента (роли/оркестратор, п.3)
+retries: 1                 # повторных попыток на агента
+max_tokens_budget: 8000    # бюджет на отчёт (усечение текста, правило ~4 симв./токен)
+
+# Правило агрегации D4
+threshold: 0.7             # >= порога и нет critical -> pass
+weights:
+  rd: 0.5
+  logic: 0.5
+
+# Пути к скиллам (версии промптов: v1.0)
+skills:
+  checklist_rd: skills/checklist_rd.md
+  criteria_logic: skills/criteria_logic.md
+
+# dry-run: какие вердикты возвращают агенты (до Этапа 5 — константы; на Этапе 5
+# заменяются на выборку из fixtures/golden_*.json по имени фикстуры)
+dry_run:
+  rd_status: pass
+  rd_score: 1.0
+  logic_status: pass
+  logic_score: 1.0

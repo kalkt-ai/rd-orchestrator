@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AggregateResult",
+  "description": "Сводный вердикт оркестратора по отчёту студента (dry-run: детерминирован).",
+  "type": "object",
+  "required": ["status", "scores", "findings", "partial", "meta"],
+  "properties": {
+    "status": {
+      "enum": ["pass", "pass_with_remarks", "fail"],
+      "description": "Итог по правилу D4: fail любого агента -> fail; иначе баллы >= порога -> pass; иначе pass_with_remarks."
+    },
+    "scores": {
+      "type": "object",
+      "required": ["rd", "logic", "total"],
+      "properties": {
+        "rd":      { "type": "number", "minimum": 0, "maximum": 1 },
+        "logic":   { "type": "number", "minimum": 0, "maximum": 1 },
+        "total":   { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agent", "severity", "message"],
+        "properties": {
+          "agent":    { "enum": ["rd", "logic"] },
+          "code":     { "type": "string", "description": "Код пункта чек-листа (rd) или критерия (logic)." },
+          "severity": { "enum": ["critical", "major", "minor", "info"] },
+          "message":  { "type": "string" },
+          "quote":    { "type": "string", "description": "Цитата из отчёта (для logic — место дефекта)." },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Вес замечания; растёт при согласии обоих агентов (A3)." }
+        }
+      }
+    },
+    "partial": {
+      "type": "boolean",
+      "description": "true, если один из агентов не ответил (таймаут/отказ) и вердикт собран частично."
+    },
+    "meta": {
+      "type": "object",
+      "required": ["version", "mode"],
+      "properties": {
+        "version": { "type": "string", "description": "Версия промптов/схемы, тег git." },
+        "mode":    { "enum": ["dry-run", "live"] },
+        "threshold_used": { "type": "number" },
+        "weights_used":   { "type": "object" }
+      }
+    }
+  }
+}

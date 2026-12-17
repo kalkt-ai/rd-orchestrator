@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Тесты и кеш
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Окружение и секреты (реальные ключи НЕ коммитить — требование куратора)
+.env
+*.pem
+secrets/
+
+# Время выполнения (содержимое отчётов и результаты не храним в git)
+logs/
+results.csv
+
+# IDE
+.vscode/
+.idea/
+*.swp
