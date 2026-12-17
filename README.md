@@ -133,6 +133,7 @@ tests/        pytest: D4, оркестратор, golden, фичи, якоря/�
 fixtures/     синтетические отчёты + golden (good/mid/bad, корпус 20)
 docs/         DECISIONS.md, schema.json, EVALUATION.md, presentation.md
 config.yaml   провайдер, порог, веса, таймауты, бюджет токенов
+LICENSE       лицензия MIT
 .env.example  шаблон окружения без секретов
 ```
 
@@ -212,3 +213,8 @@ config.yaml   провайдер, порог, веса, таймауты, бюд
 - CI (GitHub Actions), A/B промптов, калибровка на реальной разметке.
 - Расширение облачного промпта РД на все text-scope пункты чек-листа (сейчас 5
   ключевых), перенос кэша/очереди в SQLite при многопользовательском режиме.
+
+## Лицензия
+
+MIT — см. [`LICENSE`](LICENSE). Проект учебный; текст норматива РД КнАГУ
+приведён справочно в `docs/source_rd_extract.txt`.
