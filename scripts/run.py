@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""rd-orchestrator: единственная точка входа (Этап 3 — оркестратор, D4 в коде).
+"""rd-orchestrator: единственная точка входа (Этап 4 — run.py как единый вход).
 
 v1.0 (dry-run): читает отчёт и config.yaml, гоняет конвейер
-`orchestrate. orchestrate` (усечение -> агенты РД/логика с таймаутом/ретраем ->
+`orchestrate.orchestrate` (усечение -> агенты РД/логика с таймаутом/ретраем ->
 агрегация D4) и печатает сводный вердикт по docs/schema.json.
 
-Запуск:  python scripts/run.py --report fixtures/report_good.txt [--config config.yaml]
+Запуск (README, «Установка и запуск»):
+  pip install -r requirements.txt
+  python scripts/run.py --report fixtures/report_good.txt [--config config.yaml]
+  python scripts/gen_corpus.py --all        # корпус 20 отчётов + golden + EVALUATION.md
+  bash scripts/test.sh                      # 34 passed (pytest) — чистая копия без ключей
+
+Ошибка конфига/отсутствия pyyaml -> exit 2; отсутствие файла отчёта не ломает
+прогон (note в stderr, exit 0) — безопасно на чистой копии до фикстур Этапа 5.
+Этап 4: это и есть задокументированный единственный вход (README секция).
 """
 
 from __future__ import annotations

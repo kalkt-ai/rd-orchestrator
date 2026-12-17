@@ -4,14 +4,14 @@
 двумя специализированными агентами под управлением оркестратора.
 Оркестратор собирает два вердикта в один сводный результат (JSON).
 
-Статус: **Этапы 0–3, 5–7 выполнены 17.12** (структура + норматив РД КнАГУ 013-2016 в
+Статус: **Этапы 0–7 выполнены 17.12** (структура + норматив РД КнАГУ 013-2016 в
 чек-листе v1.1; правило D4 в коде; оркестратор: усечение, таймаут/ретрай,
 partial при отказе агента; детерминированные агенты v1.0 по text-scope;
 фикстуры good/mid/bad с golden; калибровочный корпус 20 отчётов с метриками
 (precision 0.452, recall 0.667, F1 0.538; RD-08 2/5, LOG-09 3/3; RD-18 — слепая
-зона, вне recall); презентация `docs/presentation.md` (10 слайдов); тесты
-зелёные — 34 passed). Этап 4 (run.py как единая точка входа в README) и 8
-(remote + установка) — 24–25.12.
+зона, вне recall); презентация `docs/presentation.md` (10 слайдов); **Этап 4:
+`scripts/run.py` — задокументированный единственный вход**; тесты зелёные —
+34 passed). Осталось: Этап 8 (remote GitHub/GitVerse + push) — 24–25.12.
 
 ## Трактовка темы (зафиксировано 17.12, норматив получен и прочитан)
 
@@ -49,24 +49,42 @@ config.yaml   пороги, веса, таймауты, бюджет токен�
 .env.example  шаблон окружения БЕЗ секретов
 ```
 
-## Запуск (одна команда)
+## Установка и запуск (Этап 4 — единственная точка входа)
+
+Один вход — `scripts/run.py` (аргументы `--report` и необязательный `--config`;
+всё остальное — через `config.yaml`). Установка одной командой (Python 3.11+):
 
 ```bash
 cd rd-orchestrator
-python -m venv .venv && .venv\Scripts\pip install -q -r requirements.txt
-python scripts/run.py --report fixtures/report_good.txt
+python -m pip install -q -r requirements.txt      # pyyaml, pytest (no network needed for dry-run)
+python scripts/run.py --help                       # проверка входа, exit 0
+python scripts/run.py --report fixtures/report_good.txt            # → pass 1.0/1.0
+python scripts/run.py --report fixtures/report_mid.txt             # → pass_with_remarks 0.55/0.75
+python scripts/run.py --report fixtures/report_bad.txt             # → fail 0.30/0.50
+python scripts/run.py --report fixtures/corpus/report_03.txt       # корпус Этапа 6 (20 отчётов)
+python scripts/gen_corpus.py --all                 # пересборка корпуса + golden + EVALUATION.md
 ```
 
-Ожидаемый вывод: сводный вердикт JSON (`status: pass | pass_with_remarks | fail`,
-баллы по рубрике, замечания с приоритетом, флаг `partial` при отказе агента).
+- Файл отчёта не существует → не ломает прогон: `note: report file not found`
+  в stderr и exit 0 (безопасно на чистой копии до фикстур Этапа 5).
+- Отсутствует `config.yaml` или `pyyaml` → exit 2 с понятной ошибкой.
+- Отказ агента (таймаут/ретрай) → не падение: `partial: true` + замечание
+  `AGENT_UNAVAILABLE`, балл 0 у отказавшего (см. `tests/test_orchestrate.py`).
+- Режим dry-run включён по умолчанию в `config.yaml` (`provider: dry-run`,
+  `dry_run.force_unavailable: []`); реальный провайдер подключается конфигом,
+  вне дедлайна (DECISIONS D3).
 
-## Тестирование (одна команда)
+## Тестирование (одна команда, чистая checkout-копия)
 
 ```bash
 bash scripts/test.sh        # или: python -m pip install -q -r requirements.txt && python -m pytest tests/ -q
 ```
 
 Прогонять на **чистой checkout-копии** (не из рабочей папки) — это проверяет куратор.
+Тесты (34 passed, 17.12): `tests/test_smoke.py` (вход `--help`, golden на good),
+`tests/test_aggr.py` (правило D4: все комбинации, граница 0.7, веса, ValueError),
+`tests/test_orchestrate.py` (усечение/таймаут/ретрай/partial, сквозной конвейер,
+уровни good/mid/bad).
 
 ## Запрет на чувствительные данные
 
