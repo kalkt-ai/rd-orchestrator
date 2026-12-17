@@ -31,7 +31,7 @@ import yaml
 from extract_text import extract_text
 from jobs import JobQueue
 from orchestrate import orchestrate
-from providers import models_for, provider_choices
+from providers import check_key, models_for, provider_choices
 from report_pdf import build_pdf, report_html, report_json
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,6 +108,10 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px sol
 .field input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);
   color:var(--ink);font-size:14px;outline:none}
 .field input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(59,91,219,.12)}
+.keyrow{display:flex;gap:8px;align-items:stretch} .keyrow input{flex:1;min-width:0}
+.keyrow .chip{white-space:nowrap}
+.keyres{font-size:12px;margin-top:6px;min-height:16px;line-height:1.45;word-break:break-word}
+.keyres.ok{color:var(--ok)} .keyres.bad{color:var(--bad)}
 .cta{width:100%;padding:16px;border:none;border-radius:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;
   background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 26px rgba(59,91,219,.35);transition:.18s}
 .cta:hover{transform:translateY(-1px)} .cta:disabled{opacity:.55;cursor:not-allowed;transform:none}
@@ -184,7 +188,11 @@ th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05
         <datalist id="models"></datalist>
       </label>
       <label class="field"><span>Ключ API</span>
-        <input id="key" type="password" autocomplete="off" placeholder="ключ GigaChat (Cloud AI)">
+        <div class="keyrow">
+          <input id="key" type="password" autocomplete="off" placeholder="ключ авторизации GigaChat (Base64)">
+          <button type="button" class="chip" id="testKey">Проверить ключ</button>
+        </div>
+        <div class="keyres" id="keyRes"></div>
       </label>
       <div class="hint" id="keyHint">Ключ передаётся только локальному серверу и не сохраняется на диск.</div>
     </div>
@@ -266,13 +274,28 @@ th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05
     el('models').innerHTML = list.map(function(m){return '<option value="'+esc(m)+'">'}).join('');
     el('model').value = localStorage.getItem('rd_model_'+id) || (list[0]||'');
     el('key').disabled = (id === 'dry-run');
+    el('testKey').disabled = (id === 'dry-run');
+    el('keyRes').textContent = ''; el('keyRes').className = 'keyres';
     el('keyHint').textContent = (id === 'dry-run')
       ? 'Оффлайн-режим: ключ не нужен, проверка детерминированная.'
-      : 'Ключ передаётся только локальному серверу и не сохраняется на диск.';
+      : 'Ключ авторизации GigaChat — строка Base64 (client_id:client_secret) из личного кабинета GigaChat API; можно вставить пару client_id:client_secret. На диск не сохраняется.';
   }
   el('model').addEventListener('change', function(){
     localStorage.setItem('rd_model_'+state.provider, el('model').value);
   });
+  el('key').addEventListener('input', function(){ el('keyRes').textContent=''; el('keyRes').className='keyres'; });
+  el('testKey').onclick = function(){
+    var res = el('keyRes');
+    if (state.provider === 'dry-run'){ res.className='keyres'; res.textContent='Оффлайн-режим: ключ не требуется.'; return; }
+    var key = el('key').value.trim();
+    if (!key){ res.className='keyres bad'; res.textContent='Вставьте ключ API в поле выше.'; return; }
+    res.className='keyres'; res.textContent='Проверяю ключ…';
+    fetch('/api/test-key', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({provider: state.provider, model: el('model').value.trim(), api_key: key})})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
+      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; })
+      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; });
+  };
 
   // файл
   var drop = el('drop'), fileInput = el('file');
@@ -592,15 +615,52 @@ class Handler(BaseHTTPRequestHandler):
 
         self._json(404, {"error": "not found"})
 
+    def _test_key(self, raw: bytes, ctype: str) -> None:
+        provider, model, api_key = "gigachat", "", ""
+        try:
+            data = json.loads(raw.decode("utf-8", "replace") or "{}")
+            provider = str(data.get("provider") or "gigachat")
+            model = str(data.get("model") or "")
+            api_key = str(data.get("api_key") or "")
+        except Exception:  # noqa: BLE001
+            qs = urllib.parse.parse_qs(raw.decode("utf-8", "replace"))
+            provider = qs.get("provider", ["gigachat"])[0]
+            model = qs.get("model", [""])[0]
+            api_key = qs.get("api_key", [""])[0]
+        if provider == "dry-run":
+            self._json(200, {"ok": True, "detail": "оффлайн-режим: ключ не требуется"})
+            return
+        if provider not in ("gigachat", "cloud_ai", "openai"):
+            self._json(400, {"ok": False, "error": f"неизвестный провайдер: {provider}"})
+            return
+        cfg = load_config()
+        cloud = dict(cfg.get("cloud_ai") or {})
+        cloud["provider"] = "gigachat" if provider in ("gigachat", "cloud_ai") else "openai"
+        if model:
+            cloud["model"] = model
+        if api_key:
+            cloud["api_key"] = api_key
+        try:
+            detail = check_key(cloud)
+            self._json(200, {"ok": True, "detail": detail})
+        except Exception as exc:  # noqa: BLE001
+            self._json(400, {"ok": False, "error": str(exc)})
+
     def do_POST(self):  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
+        length = int(self.headers.get("content-length", 0))
+        raw = self.rfile.read(length)
+        ctype = self.headers.get("content-type", "")
+        if parsed.path == "/api/test-key":
+            try:
+                self._test_key(raw, ctype)
+            except Exception as exc:  # noqa: BLE001
+                self._json(500, {"ok": False, "error": str(exc)})
+            return
         if parsed.path != "/api/check":
             self._json(404, {"error": "not found"})
             return
 
-        length = int(self.headers.get("content-length", 0))
-        raw = self.rfile.read(length)
-        ctype = self.headers.get("content-type", "")
 
         try:
             if "multipart/form-data" in ctype:

@@ -8,10 +8,13 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
+import re
 import time
 import uuid
+import warnings
 from typing import Any, Dict, List
 
 try:
@@ -59,7 +62,7 @@ load_env_file()
 # --- константы провайдеров ----------------------------------------------------
 
 GIGACHAT_OAUTH = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-GIGACHAT_CHAT = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
+GIGACHAT_CHAT = "https://api.giga.chat/v1/chat/completions"
 
 PROVIDER_LABELS = {
     "dry-run": "dry-run (оффлайн, без ключа)",
@@ -69,8 +72,6 @@ PROVIDER_LABELS = {
 
 GIGACHAT_MODELS = ["GigaChat", "GigaChat-Pro", "GigaChat-Max"]
 OPENAI_MODELS = ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "claude-3-5-sonnet"]
-
-_token_cache: Dict[str, Any] = {"token": None, "expires_at": 0.0}
 
 
 def provider_choices() -> List[Dict[str, str]]:
@@ -104,41 +105,128 @@ def parse_json_object(text: str) -> Dict[str, Any]:
 
 # --- GigaChat (OAuth + chat) --------------------------------------------------
 
-def _gigachat_token(auth_key: str, timeout: float = 30) -> str:
-    now = time.time()
-    if _token_cache["token"] and _token_cache["expires_at"] > now + 60:
-        return _token_cache["token"]
+GIGACHAT_CHAT_LEGACY = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
+GIGACHAT_SCOPES = ("GIGACHAT_API_PERS", "GIGACHAT_API_CORP", "GIGACHAT_API_B2B")
+_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
+# кэш токенов: отпечаток ключа -> {token, expires_at, scope}
+_token_cache: Dict[str, Dict[str, Any]] = {}
+
+
+def _is_base64_with_colon(value: str) -> bool:
+    try:
+        raw = base64.b64decode(value + "=" * (-len(value) % 4), validate=True)
+    except Exception:
+        return False
+    return b":" in raw
+
+
+def prepare_auth_key(raw: str) -> str:
+    """Привести ключ GigaChat к Base64(client_id:client_secret).
+
+    Принимает готовый Authorization key (Base64), пару «client_id:client_secret»
+    или «client_id client_secret» (как копируют из личного кабинета). Пробелы,
+    переводы строк и кавычки отбрасываются. На выходе — строка для Basic-заголовка.
+    """
+    key = "".join((raw or "").replace("\u200b", "").replace("\ufeff", "").split())
+    key = key.strip("\"'")
+    if not key:
+        raise ValueError("ключ API не указан")
+    if ":" in key:
+        return base64.b64encode(key.encode("utf-8")).decode("ascii")
+    if _is_base64_with_colon(key):
+        return key
+    m = _UUID_RE.match(key[:36])
+    if m and len(key) > 36:
+        pair = f"{m.group(0)}:{key[36:]}"
+        return base64.b64encode(pair.encode("utf-8")).decode("ascii")
+    raise ValueError(
+        "ключ не похож на ключ авторизации GigaChat: нужна строка Base64 "
+        "(client_id:client_secret) из личного кабинета GigaChat API или пара "
+        "client_id:client_secret. Проверьте, что вставлен именно «Ключ авторизации», "
+        "а не Client ID / Client Secret по отдельности"
+    )
+
+
+def _response_detail(resp) -> str:
+    """Достать человекочитаемое сообщение об ошибке из ответа API."""
+    try:
+        data = resp.json()
+        if isinstance(data, dict):
+            for k in ("message", "error_description", "error", "detail"):
+                if data.get(k):
+                    return str(data[k]).strip()[:300]
+    except Exception:
+        pass
+    text = (getattr(resp, "text", "") or "").strip()
+    if text.startswith("<"):
+        return f"HTTP {resp.status_code}"
+    return text[:300]
+
+
+def _oauth_hint(status: int, detail: str) -> str:
+    low = detail.lower()
+    if "decode" in low and "authorization" in low:
+        return ("ключ не распознан сервером: нужен ключ авторизации Base64 "
+                "(client_id:client_secret) из личного кабинета GigaChat API")
+    if status == 401 or "unauthorized" in low or "invalid_client" in low:
+        return "неверный, отозванный или просроченный ключ авторизации"
+    if "scope" in low:
+        return "ключ не подходит под scope (физлицо/юрлицо)"
+    return "проверьте ключ и доступ к GigaChat API"
+
+
+def _gigachat_token(auth_key: str, timeout: float = 30,
+                    force_refresh: bool = False) -> tuple[str, str]:
+    """Получить access_token по Authorization key. Возвращает (токен, scope)."""
     if requests is None:  # pragma: no cover
         raise RuntimeError("requests не установлен; pip install requests")
 
-    # Authorization key может быть уже base64 или в виде client_id:client_secret
-    if ":" in auth_key:
-        basic = base64.b64encode(auth_key.encode("utf-8")).decode("ascii")
-    else:
-        basic = auth_key
+    key = prepare_auth_key(auth_key)
+    fp = hashlib.sha256(key.encode("ascii")).hexdigest()[:16]
+    now = time.time()
+    cached = _token_cache.get(fp)
+    if cached and not force_refresh and cached["expires_at"] > now + 60:
+        return cached["token"], cached["scope"]
 
-    headers = {
-        "Authorization": f"Basic {basic}",
-        "RqUID": str(uuid.uuid4()),
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Accept": "application/json",
-    }
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # самоподписанный корневой сертификат Минцифры
-        resp = requests.post(GIGACHAT_OAUTH, headers=headers,
-                             data={"scope": os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")},
-                             timeout=timeout, verify=False)
-    resp.raise_for_status()
-    data = resp.json()
-    token = data.get("access_token")
-    if not token:
-        raise RuntimeError("GigaChat: не получен access_token")
-    _token_cache["token"] = token
-    _token_cache["expires_at"] = float(data.get("expires_at", now + 1500)) / (
-        1000.0 if float(data.get("expires_at", 0)) > 1e11 else 1.0)
-    return token
+    preferred = (os.getenv("GIGACHAT_SCOPE") or "GIGACHAT_API_PERS").strip()
+    scopes = [preferred] + [s for s in GIGACHAT_SCOPES if s != preferred]
+    last_status, last_detail = 0, ""
+    for scope in scopes:
+        headers = {
+            "Authorization": f"Basic {key}",
+            "RqUID": str(uuid.uuid4()),
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+        }
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # самоподписанный корневой сертификат Минцифры
+            try:
+                resp = requests.post(GIGACHAT_OAUTH, headers=headers,
+                                     data={"scope": scope}, timeout=timeout, verify=False)
+            except Exception as exc:  # noqa: BLE001 — сеть/DNS/TLS
+                raise RuntimeError(f"GigaChat OAuth: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})") from exc
+        if resp.status_code == 200:
+            data = resp.json()
+            token = data.get("access_token")
+            if not token:
+                raise RuntimeError("GigaChat OAuth: в ответе нет access_token")
+            raw_exp = data.get("expires_at")
+            try:
+                exp = float(raw_exp)
+                if exp > 1e11:  # миллисекунды
+                    exp /= 1000.0
+            except (TypeError, ValueError):
+                exp = now + 1500
+            _token_cache[fp] = {"token": token, "expires_at": exp, "scope": scope}
+            return token, scope
+        last_status, last_detail = resp.status_code, _response_detail(resp)
+        if resp.status_code not in (400, 401, 403):
+            break
+
+    hint = _oauth_hint(last_status, last_detail)
+    detail = f" — {last_detail}" if last_detail else ""
+    raise RuntimeError(f"GigaChat OAuth: HTTP {last_status}{detail} ({hint})")
 
 
 def _normalize_gigachat_model(model: str) -> str:
@@ -153,12 +241,20 @@ def _normalize_gigachat_model(model: str) -> str:
     return m
 
 
+def _gigachat_post(url: str, token: str, payload: dict, timeout: float):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return requests.post(url, headers={"Authorization": f"Bearer {token}",
+                                           "Content-Type": "application/json"},
+                             json=payload, timeout=timeout, verify=False)
+
+
 def _gigachat_chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
     api_key = cfg.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
     if not api_key:
-        raise RuntimeError("не указан ключ API GigaChat")
+        raise RuntimeError("не указан ключ API GigaChat (введите ключ в настройках или задайте CLOUD_AI_API_KEY)")
     timeout = float(cfg.get("timeout_sec") or 60)
-    token = _gigachat_token(api_key, timeout=timeout)
+    token, _scope = _gigachat_token(api_key, timeout=timeout)
 
     payload = {
         "model": _normalize_gigachat_model(cfg.get("model", "GigaChat")),
@@ -166,25 +262,32 @@ def _gigachat_chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
         "temperature": 0.0,
         "max_tokens": int(cfg.get("max_tokens") or 4096),
     }
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        resp = requests.post(cfg.get("base_url") or GIGACHAT_CHAT, headers=headers,
-                             json=payload, timeout=timeout, verify=False)
-    if resp.status_code == 401:  # токен протух — сбросить кэш и повторить один раз
-        _token_cache["token"] = None
-        token = _gigachat_token(api_key, timeout=timeout)
-        headers["Authorization"] = f"Bearer {token}"
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            resp = requests.post(cfg.get("base_url") or GIGACHAT_CHAT, headers=headers,
-                                 json=payload, timeout=timeout, verify=False)
-    resp.raise_for_status()
+    custom = bool(cfg.get("base_url"))
+    url = cfg.get("base_url") or GIGACHAT_CHAT
+    try:
+        resp = _gigachat_post(url, token, payload, timeout)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"GigaChat chat: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})") from exc
+
+    if resp.status_code == 401:  # токен протух — обновить и повторить один раз
+        token, _scope = _gigachat_token(api_key, timeout=timeout, force_refresh=True)
+        resp = _gigachat_post(url, token, payload, timeout)
+
+    # новый адрес api.giga.chat (с 11.2026); старый — запасной до 24.12.2026
+    if not custom and resp.status_code in (404, 405, 502, 503):
+        try:
+            legacy = _gigachat_post(GIGACHAT_CHAT_LEGACY, token, payload, timeout)
+            if legacy.status_code == 200:
+                resp = legacy
+        except Exception:  # noqa: BLE001
+            pass
+
+    if resp.status_code != 200:
+        raise RuntimeError(f"GigaChat chat: HTTP {resp.status_code} — {_response_detail(resp)}")
     data = resp.json()
     try:
         return data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError) as exc:
+    except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f"GigaChat: неожиданный ответ API ({exc})") from exc
 
 
@@ -211,6 +314,40 @@ def _openai_chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
 
 
 # --- единая точка входа -------------------------------------------------------
+
+def _openai_models_url(base: str) -> str:
+    return base.rstrip("/") + "/models"
+
+
+def check_key(cfg: Dict[str, Any]) -> str:
+    """Быстрая проверка ключа без генерации: OAuth для GigaChat / GET models для OpenAI.
+
+    Возвращает человекочитаемое описание успеха, при ошибке бросает RuntimeError.
+    """
+    provider = (cfg.get("provider") or "gigachat").strip().lower()
+    api_key = cfg.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
+    timeout = float(cfg.get("timeout_sec") or 30)
+    if provider in ("gigachat", "cloud_ai", "cloud", "sber", "sberbank"):
+        if not api_key:
+            raise RuntimeError("не указан ключ API GigaChat")
+        _token, scope = _gigachat_token(api_key, timeout=timeout, force_refresh=True)
+        return f"ключ принят, токен получен (scope {scope})"
+    if provider in ("openai", "compatible", "openai-compatible", "custom"):
+        if not api_key:
+            raise RuntimeError("не указан ключ API OpenAI-совместимого провайдера")
+        if requests is None:  # pragma: no cover
+            raise RuntimeError("requests не установлен")
+        base = (cfg.get("base_url") or "https://api.openai.com/v1").rstrip("/")
+        try:
+            resp = requests.get(f"{base}/models", headers={"Authorization": f"Bearer {api_key}"},
+                                timeout=timeout)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"провайдер недоступен: {type(exc).__name__}") from exc
+        if resp.status_code == 200:
+            return "ключ принят, список моделей доступен"
+        raise RuntimeError(f"HTTP {resp.status_code} — {_response_detail(resp)}")
+    raise RuntimeError(f"неизвестный провайдер: {provider!r}")
+
 
 def chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
     """Вызвать модель. cfg: provider, api_key, model, base_url, timeout_sec, max_tokens."""

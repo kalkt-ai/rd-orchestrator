@@ -138,6 +138,133 @@ def test_load_env_file_sets_missing_vars(tmp_path, monkeypatch):
     assert os.environ["RD_TEST_TWO"] == "existing"
 
 
+# --- GigaChat: ключ, OAuth, scope, ошибки --------------------------------------
+
+import base64  # noqa: E402
+
+GIGA_KEY = base64.b64encode(b"6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98e:secret-xyz").decode()
+
+
+class _Resp:
+    def __init__(self, status, data=None, text=""):
+        self.status_code = status
+        self._data = data
+        self.text = text
+
+    def json(self):
+        if self._data is None:
+            raise ValueError("not json")
+        return self._data
+
+
+class _FakeRequests:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def post(self, url, **kw):
+        self.calls.append((url, kw))
+        return self.responses.pop(0)
+
+
+def test_prepare_auth_key_accepts_base64_pair_and_whitespace():
+    from providers import prepare_auth_key
+    pair = "6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98e:secret-xyz"
+    assert prepare_auth_key(GIGA_KEY) == GIGA_KEY
+    assert GIGA_KEY in prepare_auth_key(pair)
+    assert prepare_auth_key(pair) == GIGA_KEY
+    assert prepare_auth_key("  " + GIGA_KEY[:20] + "\n" + GIGA_KEY[20:] + "  ") == GIGA_KEY
+    assert prepare_auth_key("6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98e secret-xyz") == GIGA_KEY
+    assert prepare_auth_key("6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98esecret-xyz") == GIGA_KEY
+
+
+def test_prepare_auth_key_rejects_garbage_with_hint():
+    from providers import prepare_auth_key
+    for bad in ("", "   ", "abc", "not-a-key", "12345678-1234-1234-1234-123456789012"):
+        with pytest.raises(ValueError) as ei:
+            prepare_auth_key(bad)
+        msg = str(ei.value)
+        assert "ключ" in msg.lower()
+
+
+def test_gigachat_oauth_400_reports_api_reason_and_tries_scopes(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    monkeypatch.delenv("GIGACHAT_SCOPE", raising=False)
+    resp = lambda: _Resp(400, {"code": 4, "message": "Can't decode 'Authorization' header"})  # noqa: E731
+    fake = _FakeRequests([resp(), resp(), resp()])
+    monkeypatch.setattr(providers, "requests", fake)
+    with pytest.raises(RuntimeError) as ei:
+        providers._gigachat_token(GIGA_KEY)
+    msg = str(ei.value)
+    assert "400" in msg
+    assert "decode" in msg.lower()
+    assert "ключ" in msg.lower()
+    assert [c[1]["data"]["scope"] for c in fake.calls] == [
+        "GIGACHAT_API_PERS", "GIGACHAT_API_CORP", "GIGACHAT_API_B2B"]
+
+
+def test_gigachat_oauth_falls_back_to_other_scope(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    monkeypatch.delenv("GIGACHAT_SCOPE", raising=False)
+    fake = _FakeRequests([
+        _Resp(400, {"message": "scope is not allowed"}),
+        _Resp(200, {"access_token": "tok-corp", "expires_at": time.time() + 1500}),
+    ])
+    monkeypatch.setattr(providers, "requests", fake)
+    token, scope = providers._gigachat_token(GIGA_KEY)
+    assert token == "tok-corp"
+    assert scope == "GIGACHAT_API_CORP"
+    # повторный вызов берёт токен из кэша и не ходит в сеть
+    assert providers._gigachat_token(GIGA_KEY) == ("tok-corp", "GIGACHAT_API_CORP")
+    assert len(fake.calls) == 2
+
+
+def test_gigachat_chat_uses_new_endpoint_and_returns_content(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    fake = _FakeRequests([
+        _Resp(200, {"access_token": "tok", "expires_at": 9999999999999}),
+        _Resp(200, {"choices": [{"message": {"content": '{"status":"pass"}'}}]}),
+    ])
+    monkeypatch.setattr(providers, "requests", fake)
+    out = providers.chat([{"role": "user", "content": "hi"}],
+                         {"provider": "gigachat", "api_key": GIGA_KEY, "model": "gigachat-pro"})
+    assert out == '{"status":"pass"}'
+    url, kw = fake.calls[1]
+    assert url == "https://api.giga.chat/v1/chat/completions"
+    assert kw["headers"]["Authorization"] == "Bearer tok"
+    assert kw["json"]["model"] == "GigaChat-Pro"
+    assert kw["json"]["max_tokens"] == 4096
+
+
+def test_gigachat_chat_error_includes_status_and_message(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    fake = _FakeRequests([
+        _Resp(200, {"access_token": "tok", "expires_at": 9999999999999}),
+        _Resp(401, {"status": 401, "message": "Unauthorized"}),
+        _Resp(200, {"access_token": "tok2", "expires_at": 9999999999999}),
+        _Resp(402, {"status": 402, "message": "Payment required: не хватает токенов"}),
+    ])
+    monkeypatch.setattr(providers, "requests", fake)
+    with pytest.raises(RuntimeError) as ei:
+        providers.chat([{"role": "user", "content": "hi"}],
+                       {"provider": "gigachat", "api_key": GIGA_KEY, "model": "GigaChat"})
+    msg = str(ei.value)
+    assert "402" in msg and "токенов" in msg
+
+
+def test_provider_check_key_reports_scope(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    fake = _FakeRequests([_Resp(200, {"access_token": "tok", "expires_at": time.time() + 1500})])
+    monkeypatch.setattr(providers, "requests", fake)
+    detail = providers.check_key({"provider": "gigachat", "api_key": GIGA_KEY})
+    assert "ключ принят" in detail and "GIGACHAT_API_PERS" in detail
+
+
 # --- облачный режим с недоступной моделью: фолбэк, результат не теряется --------
 
 def test_cloud_without_key_falls_back_to_offline(monkeypatch):
@@ -262,6 +389,23 @@ def test_gui_check_end_to_end(gui_server):
     report = json.loads(urllib.request.urlopen(
         f"{gui_server}/api/job/{job_id}/report.json", timeout=5).read())
     assert report["result"]["status"] == "pass"
+
+
+def test_gui_test_key_endpoint(gui_server):
+    body = json.dumps({"provider": "dry-run"}).encode()
+    req = urllib.request.Request(gui_server + "/api/test-key", data=body,
+                                 headers={"Content-Type": "application/json"})
+    out = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    assert out["ok"] is True
+    # мусорный ключ GigaChat: 400 с понятным объяснением, а не голый HTTP Error
+    body = json.dumps({"provider": "gigachat", "api_key": "abc"}).encode()
+    req = urllib.request.Request(gui_server + "/api/test-key", data=body,
+                                 headers={"Content-Type": "application/json"})
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        urllib.request.urlopen(req, timeout=5)
+    assert exc.value.code == 400
+    err = json.loads(exc.value.read().decode("utf-8"))
+    assert "ключ" in err["error"].lower()
 
 
 def test_gui_rejects_empty_request(gui_server):
