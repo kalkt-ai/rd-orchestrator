@@ -329,7 +329,7 @@ def evaluate(entries: list[dict], manifest: dict) -> dict:
 def render_evaluation(manifest: dict, metrics: dict) -> str:
     rows_md = "\n".join(f"| {r['file']} | {r['status']} | {r['rd']} | {r['logic']} | {r['total']} "
                         f"| {r['tp']} | {r['fn']} | {r['fp']} |" for r in metrics["rows"])
-    return f"""# Оценка качества (Этап 6, 17.12) — сгенерировано `scripts/gen_corpus.py --all`
+    return f"""# Оценка качества (v1.1, 18.12) — сгенерировано `scripts/gen_corpus.py --all`
 
 Методика (DECISIONS D8): 20 синтетических отчётов с засеянными кодами дефектов
 (`docs/corpus_manifest.json` — ground truth известен генератору, **не** агенту).

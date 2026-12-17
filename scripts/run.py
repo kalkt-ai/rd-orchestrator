@@ -69,6 +69,10 @@ def main() -> int:
                         help="провайдер моделей (по умолчанию из config.yaml)")
     parser.add_argument("--model", default=None, help="модель провайдера")
     parser.add_argument("--api-key", default=None, help="ключ API (или CLOUD_AI_API_KEY)")
+    parser.add_argument("--recheck", action="store_true",
+                        help="перепроверка замечаний моделью (второй проход, медленнее)")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="не использовать кэш ответов модели")
     parser.add_argument("--pdf", default=None, help="сохранить PDF-отчёт по указанному пути")
     args = parser.parse_args()
 
@@ -80,6 +84,12 @@ def main() -> int:
     if args.provider == "cloudru":
         config.setdefault("cloud_ai", {})["provider"] = "cloudru"
         config["provider"] = "cloudru"
+    if args.recheck:
+        config["recheck"] = True
+    if args.no_cache:
+        cfg_cache = config.get("cache") if isinstance(config.get("cache"), dict) else {}
+        cfg_cache["enabled"] = False
+        config["cache"] = cfg_cache
 
     report_path = Path(args.report)
     if report_path.exists():

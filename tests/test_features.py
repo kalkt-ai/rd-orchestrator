@@ -85,7 +85,7 @@ def test_provider_catalog():
 
 # --- Cloud.ru Foundation Models ------------------------------------------------
 
-CLOUDRU_KEY = "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx.0123456789abcdef0123456789abcdef"
+CLOUDRU_KEY = "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx.0123456789abcdef0123456789abcdef"  # синтетический ключ формата base64(uuid).hex
 
 
 def test_looks_like_cloudru_key():

@@ -17,7 +17,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_01.txt"
+      "report": "fixtures\\corpus\\report_01.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -38,18 +159,169 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_02.txt"
+      "report": "fixtures\\corpus\\report_02.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_03.txt",
-    "status": "pass",
+    "status": "fail",
     "scores": {
-      "rd": 0.85,
+      "rd": 0.45,
       "logic": 1.0,
-      "total": 0.925
+      "total": 0.725
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Введение",
+        "quote": "отсутствует: Введение",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Введение",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-16",
@@ -58,7 +330,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Содержание согласовано.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 14,
+          "column": 1,
+          "start": 280,
+          "end": 303,
+          "section": "2 Итог",
+          "fragment": "Содержание согласовано.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -70,18 +362,169 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_03.txt"
+      "report": "fixtures\\corpus\\report_03.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Введение",
+            "quote": "отсутствует: Введение",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Содержание согласовано.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 14
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_04.txt",
-    "status": "pass",
+    "status": "fail",
     "scores": {
-      "rd": 0.7,
+      "rd": 0.3,
       "logic": 1.0,
-      "total": 0.85
+      "total": 0.65
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Список использованных источников",
+        "quote": "отсутствует: Список использованных источников",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Список использованных источников",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-16",
@@ -90,7 +533,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Введение есть, заключения есть, списка нет.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 8,
+          "column": 1,
+          "start": 228,
+          "end": 271,
+          "section": "1 Структура",
+          "fragment": "Введение есть, заключения есть, списка нет.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "rd",
@@ -98,9 +561,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
+        "message": "после формулы нет расшифровки «где»",
         "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -112,7 +595,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_04.txt"
+      "report": "fixtures\\corpus\\report_04.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Список использованных источников",
+            "quote": "отсутствует: Список использованных источников",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Введение есть, заключения есть, списка нет.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 8
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "ОТЧЁТ",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 1
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -132,7 +736,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "1.1 Обязательные элементы.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 10,
+          "column": 1,
+          "start": 271,
+          "end": 297,
+          "section": "1.1 Обязательные элементы",
+          "fragment": "1.1 Обязательные элементы.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -144,7 +768,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_05.txt"
+      "report": "fixtures\\corpus\\report_05.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "1.1 Обязательные элементы.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 10
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -164,7 +909,27 @@
         "weight": 0.15,
         "message": "нет нумерованных разделов",
         "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-20",
+          "clause": "5.2",
+          "requirement": "Разделы нумеруются арабскими цифрами без точки в конце номера",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Пронумеруйте разделы арабскими цифрами без точки после номера (например: «1 Структура отчёта»).",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -173,8 +938,20 @@
         "severity": "major",
         "weight": 0.25,
         "message": "нет нумерованных разделов (аргументация не структурирована)",
-        "quote": "Таким образом, цель достигнута.",
-        "confidence": 0.5
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -186,7 +963,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_06.txt"
+      "report": "fixtures\\corpus\\report_06.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет нумерованных разделов",
+            "quote": "ОТЧЁТ",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 1
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет нумерованных разделов (аргументация не структурирована)",
+            "quote": "ОТЧЁТ",
+            "anchor_line": 1
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -204,9 +1102,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "message": "после формулы нет расшифровки «где»",
+        "quote": "L = a + b,       (7.1)",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 11,
+          "column": 1,
+          "start": 279,
+          "end": 301,
+          "section": "1.1 Расчёт",
+          "fragment": "L = a + b,       (7.1)",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -218,7 +1136,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_07.txt"
+      "report": "fixtures\\corpus\\report_07.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "L = a + b,       (7.1)",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 11
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -236,9 +1275,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
         "quote": "Мощность установки 100кВт при 40°С, режим 50%.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-30",
+          "clause": "5.6",
+          "requirement": "Пробел между числом и единицей («100 кВт» ок, «100кВт» дефект); знак над строкой (° ′ ″) — без пробела перед ним («20°» ок, «20 °» дефект)",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Поставьте пробел между числом и единицей измерения: «100 кВт», «40 °С»; знак градуса — без пробела перед ним («20°»).",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 8,
+          "column": 1,
+          "start": 235,
+          "end": 281,
+          "section": "1 Структура",
+          "fragment": "Мощность установки 100кВт при 40°С, режим 50%.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -250,7 +1309,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_08.txt"
+      "report": "fixtures\\corpus\\report_08.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
+            "quote": "Мощность установки 100кВт при 40°С, режим 50%.",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 8
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -271,7 +1451,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_09.txt"
+      "report": "fixtures\\corpus\\report_09.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -291,7 +1592,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Содержание согласовано.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 16,
+          "column": 1,
+          "start": 339,
+          "end": 362,
+          "section": "2 Итог",
+          "fragment": "Содержание согласовано.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -303,18 +1624,169 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_10.txt"
+      "report": "fixtures\\corpus\\report_10.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Содержание согласовано.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 16
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_11.txt",
     "status": "fail",
     "scores": {
-      "rd": 0.85,
+      "rd": 0.45,
       "logic": 0.5,
-      "total": 0.675
+      "total": 0.475
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Заключение, Список использованных источников",
+        "quote": "отсутствует: Заключение, Список использованных источников",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Заключение, Список использованных источников",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-16",
@@ -323,7 +1795,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Введение, разделы, список источников на месте.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 6,
+          "column": 1,
+          "start": 167,
+          "end": 213,
+          "section": "1 Структура",
+          "fragment": "Введение, разделы, список источников на месте.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -332,8 +1824,20 @@
         "severity": "major",
         "weight": 0.25,
         "message": "цель работы не сформулирована",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "отсутствует: цель работы",
+        "confidence": 0.5,
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: цель работы",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -342,8 +1846,20 @@
         "severity": "critical",
         "weight": 0.25,
         "message": "заключение отсутствует или пустое",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "отсутствует: Заключение",
+        "confidence": 0.5,
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Заключение",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -355,7 +1871,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_11.txt"
+      "report": "fixtures\\corpus\\report_11.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Заключение, Список использованных источников",
+            "quote": "отсутствует: Заключение, Список использованных источников",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Введение, разделы, список источников на месте.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 6
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "defect",
+            "severity": "major",
+            "message": "цель работы не сформулирована",
+            "quote": "отсутствует: цель работы",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "defect",
+            "severity": "critical",
+            "message": "заключение отсутствует или пустое",
+            "quote": "отсутствует: Заключение",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -375,7 +2012,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Содержание без противоречий.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 16,
+          "column": 1,
+          "start": 342,
+          "end": 370,
+          "section": "2 Итог",
+          "fragment": "Содержание без противоречий.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -385,7 +2042,19 @@
         "weight": 0.25,
         "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
         "quote": "Результаты очевидно стабильны, задача выполнена.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 22,
+          "column": 1,
+          "start": 563,
+          "end": 611,
+          "section": "Заключение",
+          "fragment": "Результаты очевидно стабильны, задача выполнена.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -397,7 +2066,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_12.txt"
+      "report": "fixtures\\corpus\\report_12.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Содержание без противоречий.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 16
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "defect",
+            "severity": "major",
+            "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+            "quote": "Результаты очевидно стабильны, задача выполнена.",
+            "anchor_line": 22
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -417,7 +2207,27 @@
         "weight": 0.15,
         "message": "нет нумерованных разделов",
         "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-20",
+          "clause": "5.2",
+          "requirement": "Разделы нумеруются арабскими цифрами без точки в конце номера",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Пронумеруйте разделы арабскими цифрами без точки после номера (например: «1 Структура отчёта»).",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -426,8 +2236,20 @@
         "severity": "major",
         "weight": 0.25,
         "message": "нет нумерованных разделов (аргументация не структурирована)",
-        "quote": "Таким образом, цель достигнута.",
-        "confidence": 0.5
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -439,27 +2261,198 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_13.txt"
+      "report": "fixtures\\corpus\\report_13.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет нумерованных разделов",
+            "quote": "ОТЧЁТ",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 1
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет нумерованных разделов (аргументация не структурирована)",
+            "quote": "ОТЧЁТ",
+            "anchor_line": 1
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_14.txt",
     "status": "fail",
     "scores": {
-      "rd": 0.85,
+      "rd": 0.45,
       "logic": 0.5,
-      "total": 0.675
+      "total": 0.475
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Введение",
+        "quote": "отсутствует: Введение",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Введение",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-27",
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "message": "после формулы нет расшифровки «где»",
+        "quote": "L = a + b,       (14.1)",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 9,
+          "column": 1,
+          "start": 213,
+          "end": 236,
+          "section": "1.1 Формула",
+          "fragment": "L = a + b,       (14.1)",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -468,8 +2461,20 @@
         "severity": "major",
         "weight": 0.25,
         "message": "цель работы не сформулирована",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "отсутствует: цель работы",
+        "confidence": 0.5,
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: цель работы",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -478,8 +2483,20 @@
         "severity": "critical",
         "weight": 0.25,
         "message": "заключение отсутствует или пустое",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "Заключение",
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 14,
+          "column": 1,
+          "start": 418,
+          "end": 428,
+          "section": "Заключение",
+          "fragment": "Заключение",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -491,27 +2508,198 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_14.txt"
+      "report": "fixtures\\corpus\\report_14.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Введение",
+            "quote": "отсутствует: Введение",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "L = a + b,       (14.1)",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 9
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "defect",
+            "severity": "major",
+            "message": "цель работы не сформулирована",
+            "quote": "отсутствует: цель работы",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "defect",
+            "severity": "critical",
+            "message": "заключение отсутствует или пустое",
+            "quote": "Заключение",
+            "anchor_line": 14
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_15.txt",
-    "status": "pass",
+    "status": "fail",
     "scores": {
-      "rd": 0.7,
+      "rd": 0.3,
       "logic": 1.0,
-      "total": 0.85
+      "total": 0.65
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Список использованных источников",
+        "quote": "отсутствует: Список использованных источников",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Список использованных источников",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-27",
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
+        "message": "после формулы нет расшифровки «где»",
         "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 1,
+          "column": 1,
+          "start": 0,
+          "end": 5,
+          "section": "",
+          "fragment": "ОТЧЁТ",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "rd",
@@ -519,9 +2707,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
         "quote": "Мощность 100кВт, режим 50%.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-30",
+          "clause": "5.6",
+          "requirement": "Пробел между числом и единицей («100 кВт» ок, «100кВт» дефект); знак над строкой (° ′ ″) — без пробела перед ним («20°» ок, «20 °» дефект)",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Поставьте пробел между числом и единицей измерения: «100 кВт», «40 °С»; знак градуса — без пробела перед ним («20°»).",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 11,
+          "column": 1,
+          "start": 275,
+          "end": 302,
+          "section": "1.1 Режим",
+          "fragment": "Мощность 100кВт, режим 50%.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -533,29 +2741,139 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_15.txt"
+      "report": "fixtures\\corpus\\report_15.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Список использованных источников",
+            "quote": "отсутствует: Список использованных источников",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "ОТЧЁТ",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 1
+          },
+          {
+            "code": "RD-30",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
+            "quote": "Мощность 100кВт, режим 50%.",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 11
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_16.txt",
     "status": "pass",
     "scores": {
-      "rd": 0.85,
+      "rd": 1.0,
       "logic": 1.0,
-      "total": 0.925
+      "total": 1.0
     },
-    "findings": [
-      {
-        "agent": "rd",
-        "code": "RD-30",
-        "status": "defect",
-        "severity": "major",
-        "weight": 0.15,
-        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
-        "quote": "Длина 3 м, мощность 100 кВт, температура 40 °С.",
-        "confidence": 0.5
-      }
-    ],
+    "findings": [],
     "partial": false,
     "meta": {
       "version": "v1.0",
@@ -565,7 +2883,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_16.txt"
+      "report": "fixtures\\corpus\\report_16.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -585,7 +3024,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "Содержание завершено.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 16,
+          "column": 1,
+          "start": 312,
+          "end": 333,
+          "section": "2 Итог",
+          "fragment": "Содержание завершено.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -595,7 +3054,19 @@
         "weight": 0.25,
         "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
         "quote": "Результаты, безусловно, стабильны.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 22,
+          "column": 1,
+          "start": 526,
+          "end": 560,
+          "section": "Заключение",
+          "fragment": "Результаты, безусловно, стабильны.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -607,7 +3078,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_17.txt"
+      "report": "fixtures\\corpus\\report_17.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "Содержание завершено.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 16
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "defect",
+            "severity": "major",
+            "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+            "quote": "Результаты, безусловно, стабильны.",
+            "anchor_line": 22
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -627,7 +3219,27 @@
         "weight": 0.15,
         "message": "заголовок с точкой в конце",
         "quote": "1.1 Элементы.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-16",
+          "clause": "5.1",
+          "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 10,
+          "column": 1,
+          "start": 265,
+          "end": 278,
+          "section": "1.1 Элементы",
+          "fragment": "1.1 Элементы.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "rd",
@@ -635,9 +3247,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "message": "после формулы нет расшифровки «где»",
+        "quote": "L = a + b,       (18.1)",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 14,
+          "column": 1,
+          "start": 308,
+          "end": 331,
+          "section": "2 Расчёт",
+          "fragment": "L = a + b,       (18.1)",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "rd",
@@ -645,9 +3277,29 @@
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
         "quote": "Мощность 100кВт.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-30",
+          "clause": "5.6",
+          "requirement": "Пробел между числом и единицей («100 кВт» ок, «100кВт» дефект); знак над строкой (° ′ ″) — без пробела перед ним («20°» ок, «20 °» дефект)",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "Поставьте пробел между числом и единицей измерения: «100 кВт», «40 °С»; знак градуса — без пробела перед ним («20°»).",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 16,
+          "column": 1,
+          "start": 355,
+          "end": 371,
+          "section": "2 Расчёт",
+          "fragment": "Мощность 100кВт.",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -657,7 +3309,19 @@
         "weight": 0.25,
         "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
         "quote": "Результаты очевидно стабильны.",
-        "confidence": 0.5
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 22,
+          "column": 1,
+          "start": 564,
+          "end": 594,
+          "section": "Заключение",
+          "fragment": "Результаты очевидно стабильны.",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -669,27 +3333,198 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_18.txt"
+      "report": "fixtures\\corpus\\report_18.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "defect",
+            "severity": "major",
+            "message": "заголовок с точкой в конце",
+            "quote": "1.1 Элементы.",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 10
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "L = a + b,       (18.1)",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 14
+          },
+          {
+            "code": "RD-30",
+            "status": "defect",
+            "severity": "major",
+            "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
+            "quote": "Мощность 100кВт.",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 16
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "defect",
+            "severity": "major",
+            "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+            "quote": "Результаты очевидно стабильны.",
+            "anchor_line": 22
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
     "file": "corpus/report_19.txt",
     "status": "fail",
     "scores": {
-      "rd": 0.85,
+      "rd": 0.45,
       "logic": 0.5,
-      "total": 0.675
+      "total": 0.475
     },
     "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-08",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.4,
+        "message": "отсутствуют обязательные структурные элементы: Введение",
+        "quote": "отсутствует: Введение",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-08",
+          "clause": "4",
+          "requirement": "Наличие обязательных структурных элементов по виду работы: титульный лист; задание (КР/КП/ВКР/ДП/ДР/МД); аннотация рус+ин (ВКР/ДП/ДР/МД); содержание; введение; основная часть; заключение; список использованных источников; приложения (по усмотрению: определения, обозначения и сокращения)",
+          "severity": "critical",
+          "scope": "text"
+        },
+        "recommendation": "Добавьте отсутствующие обязательные элементы (Введение, Заключение, Список использованных источников) — каждый с нового листа.",
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: Введение",
+          "partial": false
+        },
+        "verified": true
+      },
       {
         "agent": "rd",
         "code": "RD-27",
         "status": "defect",
         "severity": "major",
         "weight": 0.15,
-        "message": "нет расшифровки «где» после формулы",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "message": "после формулы нет расшифровки «где»",
+        "quote": "L = a + b,       (19.1)",
+        "confidence": 0.5,
+        "rule": {
+          "code": "RD-27",
+          "clause": "5.4",
+          "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+          "severity": "major",
+          "scope": "text"
+        },
+        "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 9,
+          "column": 1,
+          "start": 194,
+          "end": 217,
+          "section": "1.1 Формула",
+          "fragment": "L = a + b,       (19.1)",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -698,8 +3533,20 @@
         "severity": "major",
         "weight": 0.25,
         "message": "цель работы не сформулирована",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "отсутствует: цель работы",
+        "confidence": 0.5,
+        "anchor": {
+          "found": false,
+          "kind": "missing",
+          "line": null,
+          "column": null,
+          "start": null,
+          "end": null,
+          "section": "структура документа",
+          "fragment": "отсутствует: цель работы",
+          "partial": false
+        },
+        "verified": true
       },
       {
         "agent": "logic",
@@ -708,8 +3555,20 @@
         "severity": "critical",
         "weight": 0.25,
         "message": "заключение отсутствует или пустое",
-        "quote": "ОТЧЁТ",
-        "confidence": 0.5
+        "quote": "Заключение",
+        "confidence": 0.5,
+        "anchor": {
+          "found": true,
+          "kind": "quote",
+          "line": 14,
+          "column": 1,
+          "start": 399,
+          "end": 409,
+          "section": "Заключение",
+          "fragment": "Заключение",
+          "partial": false
+        },
+        "verified": true
       }
     ],
     "partial": false,
@@ -721,7 +3580,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_19.txt"
+      "report": "fixtures\\corpus\\report_19.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "defect",
+            "severity": "critical",
+            "message": "отсутствуют обязательные структурные элементы: Введение",
+            "quote": "отсутствует: Введение",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "defect",
+            "severity": "major",
+            "message": "после формулы нет расшифровки «где»",
+            "quote": "L = a + b,       (19.1)",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": 9
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "defect",
+            "severity": "major",
+            "message": "цель работы не сформулирована",
+            "quote": "отсутствует: цель работы",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "defect",
+            "severity": "critical",
+            "message": "заключение отсутствует или пустое",
+            "quote": "Заключение",
+            "anchor_line": 14
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   },
   {
@@ -742,7 +3722,128 @@
         "rd": 0.5,
         "logic": 0.5
       },
-      "report": "fixtures/corpus/report_20.txt"
+      "report": "fixtures\\corpus\\report_20.txt",
+      "fallback_agents": [],
+      "cache_hits": 0,
+      "recheck_used": false,
+      "checks": {
+        "rd": [
+          {
+            "code": "RD-08",
+            "status": "ok",
+            "severity": "critical",
+            "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+            "quote": "",
+            "rule": {
+              "code": "RD-08",
+              "clause": "4",
+              "severity": "critical",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-16",
+            "status": "ok",
+            "severity": "major",
+            "message": "заголовки без точки в конце",
+            "quote": "",
+            "rule": {
+              "code": "RD-16",
+              "clause": "5.1",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-20",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерация разделов арабскими цифрами присутствует",
+            "quote": "",
+            "rule": {
+              "code": "RD-20",
+              "clause": "5.2",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-27",
+            "status": "ok",
+            "severity": "major",
+            "message": "расшифровка «где» после формулы есть",
+            "quote": "",
+            "rule": {
+              "code": "RD-27",
+              "clause": "5.4",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          },
+          {
+            "code": "RD-30",
+            "status": "ok",
+            "severity": "major",
+            "message": "пробел между числом и единицей соблюдается",
+            "quote": "",
+            "rule": {
+              "code": "RD-30",
+              "clause": "5.6",
+              "severity": "major",
+              "scope": "text"
+            },
+            "anchor_line": null
+          }
+        ],
+        "logic": [
+          {
+            "code": "LOG-01",
+            "status": "ok",
+            "severity": "major",
+            "message": "цель работы сформулирована",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-09",
+            "status": "ok",
+            "severity": "critical",
+            "message": "заключение присутствует и не пустое",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-08",
+            "status": "ok",
+            "severity": "major",
+            "message": "нумерованные разделы есть (аргументация структурирована)",
+            "quote": "",
+            "anchor_line": null
+          },
+          {
+            "code": "LOG-04",
+            "status": "ok",
+            "severity": "major",
+            "message": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+            "quote": "",
+            "anchor_line": null
+          }
+        ]
+      },
+      "agent_meta": {
+        "rd": {
+          "checklist_version": "v1.1",
+          "mode": "dry-run"
+        },
+        "logic": {
+          "criteria_version": "v1.0",
+          "mode": "dry-run"
+        }
+      }
     }
   }
 ]

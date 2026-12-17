@@ -12,5 +12,5 @@ python -m pip install -q -r requirements.txt
 python scripts/run.py --help >/dev/null
 python scripts/run.py --report fixtures/report_good.txt >/dev/null
 
-# 3) тесты (пока smoke; на Этапе 5 добавляются test_aggr.py + golden)
+# 3) тесты: D4, оркестратор, golden, якоря/кэш/перепроверка, GUI и HTTP API
 python -m pytest tests/ -q

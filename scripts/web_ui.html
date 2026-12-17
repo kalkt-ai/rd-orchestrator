@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rd-orchestrator · проверка работы</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#101828; --muted:#667085; --line:#e4e8f0;
+  --brand:#3b5bdb; --brand2:#7048e8; --ok:#0f7b3f; --warn:#9a6700; --bad:#b3261e;
+  --shadow:0 10px 30px rgba(16,24,40,.08); --radius:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0b1020; --card:#141a2e; --ink:#e6e9f2; --muted:#98a2b3; --line:#243049;
+         --shadow:0 10px 30px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;background:
+  radial-gradient(1200px 600px at 10% -10%, rgba(59,91,219,.10), transparent 60%),
+  radial-gradient(900px 500px at 110% 10%, rgba(112,72,232,.10), transparent 60%), var(--bg);
+  color:var(--ink);min-height:100vh;}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;max-width:1180px;margin:0 auto;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.2px}
+.logo{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand2));
+  box-shadow:0 6px 16px rgba(59,91,219,.35)}
+.tag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.pill{font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:999px}
+.layout{max-width:1180px;margin:0 auto;padding:6px 28px 48px;display:grid;grid-template-columns:1.02fr .98fr;gap:20px;align-items:start;}
+@media (max-width:920px){ .layout{grid-template-columns:1fr;padding:6px 16px 40px} .top{padding:16px} }
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);}
+h2{font-size:14px;margin:0 0 14px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:26px 18px;text-align:center;transition:.18s;background:
+  linear-gradient(180deg, rgba(59,91,219,.03), transparent)}
+.drop.drag{border-color:var(--brand);background:rgba(59,91,219,.08);transform:scale(1.01)}
+.drop-icon{font-size:26px;color:var(--brand);margin-bottom:6px}
+.hint{font-size:12px;color:var(--muted)}
+.link{background:none;border:none;color:var(--brand);cursor:pointer;font:inherit;text-decoration:underline;padding:0}
+.file-name{margin-top:8px;font-size:13px;font-weight:600;color:var(--brand);word-break:break-all}
+.presets{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.chip{font-size:12px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip:hover{border-color:var(--brand);color:var(--brand)}
+.paste{margin-top:14px} .paste summary{cursor:pointer;font-size:13px;color:var(--muted)}
+textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;
+  font-family:Consolas,monospace;font-size:13px;background:var(--bg);color:var(--ink);resize:vertical}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{flex:1 1 30%;min-width:120px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);
+  background:transparent;color:var(--ink);cursor:pointer;font-size:12px;font-weight:600}
+.seg button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-color:transparent;
+  box-shadow:0 8px 20px rgba(59,91,219,.30)}
+.field{display:block;margin-top:12px}
+.field span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);
+  color:var(--ink);font-size:14px;outline:none}
+.field input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(59,91,219,.12)}
+.keyrow{display:flex;gap:8px;align-items:stretch} .keyrow input{flex:1;min-width:0}
+.keyrow .chip{white-space:nowrap}
+.keyres{font-size:12px;margin-top:6px;min-height:16px;line-height:1.45;word-break:break-word}
+.keyres.ok{color:var(--ok)} .keyres.bad{color:var(--bad)}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line);cursor:pointer;font-size:13px}
+.check:last-of-type{border-bottom:none}
+.check input{margin-top:3px;accent-color:var(--brand);width:16px;height:16px;flex:none}
+.check b{display:block;font-weight:600}
+.check small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;line-height:1.4}
+.cache-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.cta{width:100%;padding:16px;border:none;border-radius:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 26px rgba(59,91,219,.35);transition:.18s}
+.cta:hover{transform:translateY(-1px)} .cta:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.progress{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.progress > div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .35s ease}
+.stage{font-size:13px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+/* --- конвейер агентов (анимация) --- */
+.pipe{margin-top:16px;display:flex;flex-direction:column;align-items:stretch;gap:0}
+.node{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:15px;padding:12px 14px;transition:.25s;overflow:hidden}
+.node.wide,.node.hub{width:100%}
+.node.agent{flex:1 1 0;min-width:0}
+.agents{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){ .agents{grid-template-columns:1fr} }
+.node .glow{position:absolute;inset:-60%;background:conic-gradient(from 0deg, transparent, rgba(59,91,219,.35), transparent 40%);opacity:0;animation:spin 2.4s linear infinite;pointer-events:none;transition:opacity .3s}
+.node.active .glow{opacity:.28}
+.node.active{border-color:var(--brand);box-shadow:0 0 0 4px rgba(59,91,219,.12),0 12px 26px rgba(59,91,219,.16)}
+.node.done{border-color:rgba(15,123,63,.45)}
+.node.cached{border-color:rgba(112,72,232,.5);box-shadow:0 0 0 3px rgba(112,72,232,.10)}
+.node.warn{border-color:rgba(154,103,0,.55)}
+.node.error{border-color:rgba(179,38,30,.6);box-shadow:0 0 0 3px rgba(179,38,30,.10)}
+.node-top{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
+.orb{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;
+  background:linear-gradient(135deg, rgba(59,91,219,.14), rgba(112,72,232,.14));flex:none;position:relative}
+.node.active .orb{animation:pulse 1.15s ease-in-out infinite}
+.node.active .orb:after{content:'';position:absolute;inset:-4px;border-radius:16px;border:2px solid transparent;
+  border-top-color:var(--brand);border-right-color:var(--brand2);animation:spin .85s linear infinite}
+.node.done .orb{background:rgba(15,123,63,.13)}
+.node.warn .orb{background:rgba(154,103,0,.14)}
+.node.error .orb{background:rgba(179,38,30,.13)}
+.node.cached .orb{background:rgba(112,72,232,.14)}
+.node-title{flex:1;min-width:0}
+.node-title b{display:block;font-size:13.5px}
+.node-title span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.badge{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;background:var(--card)}
+.node.active .badge{border-color:rgba(59,91,219,.35);color:var(--brand);background:rgba(59,91,219,.08)}
+.node.done .badge{border-color:rgba(15,123,63,.35);color:var(--ok);background:rgba(15,123,63,.08)}
+.node.cached .badge{border-color:rgba(112,72,232,.4);color:var(--brand2);background:rgba(112,72,232,.08)}
+.node.warn .badge{border-color:rgba(154,103,0,.4);color:var(--warn);background:rgba(154,103,0,.09)}
+.node.error .badge{border-color:rgba(179,38,30,.4);color:var(--bad);background:rgba(179,38,30,.08)}
+.state{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45;position:relative;z-index:1;min-height:16px;word-break:break-word}
+.node.active .state{color:var(--brand)}
+.node .state .dots:after{content:'';animation:dots 1.2s steps(4,end) infinite}
+.meter{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:8px;position:relative;z-index:1}
+.meter > i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .35s ease}
+.node.active .meter > i{width:48%;animation:indeterminate 1.25s ease-in-out infinite alternate}
+.metrics{font-size:10.5px;color:var(--muted);margin-top:7px;position:relative;z-index:1;line-height:1.45}
+.connector{width:2px;height:22px;margin:0 auto;background:repeating-linear-gradient(to bottom, var(--line) 0 4px, transparent 4px 8px);position:relative;transition:.2s}
+.connector.active{background:repeating-linear-gradient(to bottom, var(--brand) 0 5px, transparent 5px 9px);background-size:100% 18px;animation:flowY .55s linear infinite;box-shadow:0 0 8px rgba(59,91,219,.45)}
+.connector.done{background:var(--line)}
+.log-wrap{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.log-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between}
+.log{list-style:none;margin:0;padding:0;max-height:170px;overflow:auto;font-size:12px;display:flex;flex-direction:column;gap:5px}
+.log-item{display:flex;gap:8px;align-items:flex-start;opacity:0;transform:translateY(4px);animation:in .28s ease forwards}
+.log-item .lt{font-family:Consolas,monospace;font-size:10px;color:var(--muted);flex:none;padding-top:2px}
+.log-item .li{line-height:1.4;word-break:break-word}
+.log-item.kind-error .li{color:var(--bad)}
+.log-item.kind-warn .li{color:var(--warn)}
+.log-item.kind-ok .li{color:var(--ok)}
+.log-item.kind-cache .li{color:var(--brand2)}
+.log-empty{color:var(--muted);font-size:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+@keyframes indeterminate{from{margin-left:0;width:28%}to{margin-left:72%;width:28%}}
+@keyframes flowY{from{background-position:0 0}to{background-position:0 18px}}
+@keyframes in{to{opacity:1;transform:none}}
+
+.result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.verdict{font-size:19px;font-weight:800}
+.v-pass{color:var(--ok)} .v-remark{color:var(--warn)} .v-fail{color:var(--bad)}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.rbadge{font-size:10.5px;border-radius:999px;padding:3px 9px;border:1px solid var(--line);color:var(--muted)}
+.rbadge.ok{color:var(--ok);border-color:rgba(15,123,63,.35);background:rgba(15,123,63,.07)}
+.rbadge.cache{color:var(--brand2);border-color:rgba(112,72,232,.35);background:rgba(112,72,232,.07)}
+.rbadge.warn{color:var(--warn);border-color:rgba(154,103,0,.35);background:rgba(154,103,0,.07)}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.score{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.score b{display:block;font-size:22px} .score span{font-size:11px;color:var(--muted)}
+.findings-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.fcard{border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:12px;padding:11px 12px;background:var(--bg)}
+.fcard.sev-critical{border-left-color:var(--bad)} .fcard.sev-major{border-left-color:var(--warn)} .fcard.sev-minor{border-left-color:var(--brand)}
+.ftop{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+.fcode{font-family:Consolas,monospace;font-weight:700;font-size:13px}
+.sev{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.sev-critical{background:rgba(179,38,30,.12);color:var(--bad)}
+.sev-major{background:rgba(154,103,0,.14);color:var(--warn)}
+.sev-minor,.sev-info{background:rgba(59,91,219,.12);color:var(--brand)}
+.frule{font-size:11px;font-weight:600;color:var(--muted)}
+.fwhere{font-size:11px;color:var(--brand);background:rgba(59,91,219,.08);border-radius:999px;padding:2px 8px}
+.fwhere.bad{color:var(--bad);background:rgba(179,38,30,.08)}
+.fmsg{font-weight:600;font-size:13px;margin:3px 0}
+.fquote{font-family:Consolas,monospace;font-size:11px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 7px;margin:5px 0;white-space:pre-wrap;word-break:break-word}
+.freq{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}
+.ffix{font-size:11.5px;color:var(--ok);margin-top:4px;line-height:1.45}
+.checks{margin-top:14px;font-size:12px}
+.checks summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+.mono{font-family:Consolas,monospace;white-space:nowrap}
+.st-ok{color:var(--ok);font-weight:600} .st-defect{color:var(--bad);font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);text-decoration:none;font-size:13px;font-weight:600}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border:none}
+.meta{margin-top:14px;font-size:11.5px;color:var(--muted);line-height:1.6}
+.warnbox{margin-top:12px;font-size:12px;color:var(--warn);background:rgba(154,103,0,.10);border:1px solid rgba(154,103,0,.25);
+  border-radius:12px;padding:10px 12px;word-break:break-word}
+.empty{text-align:center;color:var(--muted);padding:44px 20px}
+.empty-art{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:26px;color:var(--brand);background:rgba(59,91,219,.10)}
+.err{color:var(--bad);font-size:13px;margin-top:10px;word-break:break-word}
+.footer{max-width:1180px;margin:0 auto;padding:0 28px 28px;color:var(--muted);font-size:11.5px}
+@media (max-width:560px){ .scores{grid-template-columns:1fr} .card{padding:16px} }
+</style></head><body>
+<header class="top">
+  <div class="brand"><span class="logo"></span> rd-orchestrator <span class="tag">v1.1</span></div>
+  <div class="pill" id="health">проверка доступности…</div>
+</header>
+<main class="layout">
+  <section class="col">
+    <div class="card">
+      <h2>1 · Работа</h2>
+      <div class="drop" id="drop">
+        <input type="file" id="file" hidden accept=".pdf,.docx,.doc,.txt">
+        <div class="drop-icon">⇪</div>
+        <div><b id="dropTitle">Перетащите файл сюда</b></div>
+        <div class="hint">PDF, DOCX или TXT · или <button class="link" id="pick">выберите файл</button></div>
+        <div class="file-name" id="fileName"></div>
+      </div>
+      <div class="presets">
+        <span class="hint">Примеры:</span>
+        <button class="chip" data-preset="good">good → pass</button>
+        <button class="chip" data-preset="mid">mid → замечания</button>
+        <button class="chip" data-preset="bad">bad → fail</button>
+      </div>
+      <details class="paste"><summary>или вставьте текст вручную</summary>
+        <textarea id="text" placeholder="Вставьте текст отчёта…"></textarea>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>2 · Модель</h2>
+      <div class="seg" id="providers"></div>
+      <label class="field"><span>Модель</span>
+        <input id="model" list="models" placeholder="GigaChat">
+        <datalist id="models"></datalist>
+      </label>
+      <label class="field"><span>Ключ API</span>
+        <div class="keyrow">
+          <input id="key" type="password" autocomplete="off" placeholder="ключ авторизации GigaChat (Base64)">
+          <button type="button" class="chip" id="testKey">Проверить ключ</button>
+        </div>
+        <div class="keyres" id="keyRes"></div>
+      </label>
+      <div class="hint" id="keyHint">Ключ передаётся только локальному серверу и не сохраняется на диск.</div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Опции проверки</h2>
+      <label class="check"><input type="checkbox" id="recheck">
+        <span><b>Перепроверка замечаний моделью</b>
+        <small>Второй проход: модель подтверждает или снимает каждое замечание, балл пересчитывается. Медленнее, но меньше ложных срабатываний.</small></span>
+      </label>
+      <label class="check"><input type="checkbox" id="useCache" checked>
+        <span><b>Кэшировать ответы модели</b>
+        <small>Одинаковый текст + модель + ключ повторно не отправляются в сеть — результат возвращается из памяти мгновенно.</small></span>
+      </label>
+      <div class="cache-row">
+        <span class="hint" id="cacheStats">кэш: —</span>
+        <button type="button" class="chip" id="clearCache">Очистить кэш</button>
+      </div>
+    </div>
+
+    <button class="cta" id="run">Проверить работу</button>
+  </section>
+
+  <section class="col">
+    <div class="card" id="progressCard" hidden>
+      <h2>Конвейер агентов</h2>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="stage"><span id="stage">Подготовка…</span><span id="jobElapsed"></span></div>
+      <div class="pipe" id="pipe">
+        <div class="node hub" id="node-orch">
+          <div class="glow"></div>
+          <div class="node-top"><div class="orb">🧭</div>
+            <div class="node-title"><b>Оркестратор</b><span>усечение текста · маршрутизация агентов · агрегация D4</span></div>
+            <span class="badge" id="orchBadge">ожидает</span>
+          </div>
+          <div class="state" id="orchState">Готов принять работу</div>
+        </div>
+        <div class="connector" id="c1"></div>
+        <div class="agents">
+          <div class="node agent" id="node-rd">
+            <div class="glow"></div>
+            <div class="node-top"><div class="orb">📐</div>
+              <div class="node-title"><b>Агент РД</b><span>нормоконтроль · РД КнАГУ 013-2016</span></div>
+              <span class="badge" id="rdBadge">ожидает</span>
+            </div>
+            <div class="state" id="rdState">Ожидает запуска</div>
+            <div class="meter"><i id="rdBar"></i></div>
+            <div class="metrics" id="rdMeta">—</div>
+          </div>
+          <div class="node agent" id="node-logic">
+            <div class="glow"></div>
+            <div class="node-top"><div class="orb">🧩</div>
+              <div class="node-title"><b>Агент логики</b><span>цель · заключение · аргументация</span></div>
+              <span class="badge" id="logicBadge">ожидает</span>
+            </div>
+            <div class="state" id="logicState">Ожидает запуска</div>
+            <div class="meter"><i id="logicBar"></i></div>
+            <div class="metrics" id="logicMeta">—</div>
+          </div>
+        </div>
+        <div class="connector" id="c2"></div>
+        <div class="node wide" id="node-agg">
+          <div class="glow"></div>
+          <div class="node-top"><div class="orb">⚖</div>
+            <div class="node-title"><b>Агрегация D4</b><span>fail любого агента → fail · иначе балл ≥ порога → pass, ниже → замечания</span></div>
+            <span class="badge" id="aggBadge">ожидает</span>
+          </div>
+          <div class="state" id="aggState">Ожидает вердикты агентов</div>
+        </div>
+        <div class="connector" id="c3"></div>
+        <div class="node wide" id="node-report">
+          <div class="glow"></div>
+          <div class="node-top"><div class="orb">📄</div>
+            <div class="node-title"><b>Отчёт</b><span>якоря в тексте · правила РД · PDF / JSON / HTML</span></div>
+            <span class="badge" id="reportBadge">ожидает</span>
+          </div>
+          <div class="state" id="reportState">Ожидает результатов проверки</div>
+        </div>
+      </div>
+      <div class="log-wrap">
+        <div class="log-title"><span>Журнал агентов</span><span id="logCount"></span></div>
+        <ol class="log" id="eventLog"><li class="log-empty">События появятся после запуска…</li></ol>
+      </div>
+      <div class="err" id="err" hidden></div>
+    </div>
+
+    <div class="card" id="resultCard" hidden>
+      <div class="result-head">
+        <div class="verdict" id="verdict">—</div>
+        <div class="badges" id="resultBadges"></div>
+      </div>
+      <div class="scores">
+        <div class="score"><b id="sRd">—</b><span>Нормоконтроль (РД)</span></div>
+        <div class="score"><b id="sLogic">—</b><span>Логика</span></div>
+        <div class="score"><b id="sTotal">—</b><span>Итоговый балл</span></div>
+      </div>
+      <div class="findings-list" id="findings"></div>
+      <details class="checks" id="checksBox" hidden><summary id="checksSummary">Проверенные пункты</summary>
+        <div id="checksTable"></div>
+      </details>
+      <div class="warnbox" id="warn" hidden></div>
+      <div class="actions">
+        <a class="btn primary" id="dlPdf" href="#" download>Скачать PDF</a>
+        <a class="btn" id="dlJson" href="#" download>Скачать JSON</a>
+        <a class="btn" id="dlHtml" href="#" download>HTML для печати</a>
+      </div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="card empty" id="empty">
+      <div class="empty-art">✓</div>
+      <div>Загрузите работу и нажмите «Проверить работу» — оркестратор запустит агентов РД и логики, покажет ход проверки, вердикт, замечания с якорями и ссылками на правила РД.</div>
+    </div>
+  </section>
+</main>
+<div class="footer">rd-orchestrator v1.1 · нормоконтроль по РД КнАГУ 013-2016 + проверка логики · якоря в тексте · кэш и перепроверка · отчёты формируются локально</div>
+<script>
+(function(){
+  var state = {file:null, text:'', provider:'dry-run', models:{}, running:false, jobId:null, timer:null,
+               seenEvents:0, replaying:false, startedAt:0, elapsedTimer:null, agents:{}, errors:{}};
+  var el = function(id){return document.getElementById(id)};
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+  function setHealth(txt, ok){ el('health').textContent = txt; el('health').style.color = ok ? '' : 'var(--warn)'; }
+  var STATUS = {pass:'Соответствует', pass_with_remarks:'Соответствует с замечаниями', fail:'Не соответствует'};
+  var SEV = {critical:'критично', major:'существенно', minor:'незначительно', info:'инфо'};
+
+  // здоровье сервера
+  function refreshHealth(){
+    fetch('/api/health').then(function(r){return r.json()}).then(function(d){
+      setHealth('сервер онлайн · задач: ' + d.jobs, true);
+    }).catch(function(){ setHealth('сервер недоступен', false); });
+  }
+  function refreshCache(){
+    fetch('/api/cache').then(function(r){return r.json()}).then(function(d){
+      el('cacheStats').textContent = 'кэш: ' + (d.entries||0) + ' / ' + (d.max_entries||0) +
+        ' · попаданий: ' + (d.hits||0) + ' · промахов: ' + (d.misses||0);
+    }).catch(function(){});
+  }
+  refreshHealth(); refreshCache();
+
+  // провайдеры
+  fetch('/api/config').then(function(r){return r.json()}).then(function(d){
+    state.models = d.models || {};
+    var wrap = el('providers'); wrap.innerHTML = '';
+    (d.providers||[]).forEach(function(p){
+      var b = document.createElement('button'); b.type='button'; b.textContent = p.label; b.dataset.id = p.id;
+      b.onclick = function(){ selectProvider(p.id); };
+      wrap.appendChild(b);
+    });
+    selectProvider(localStorage.getItem('rd_provider') || d.default_provider || 'dry-run');
+    if (d.recheck_default) el('recheck').checked = true;
+    if (d.cache_enabled_default === false) el('useCache').checked = false;
+    if (d.server_key) el('keyHint').textContent = 'Ключ уже задан на сервере (CLOUD_AI_API_KEY). Можно оставить поле пустым.';
+  });
+
+  function selectProvider(id){
+    state.provider = id;
+    localStorage.setItem('rd_provider', id);
+    Array.prototype.forEach.call(document.querySelectorAll('#providers button'), function(b){
+      b.classList.toggle('on', b.dataset.id === id);
+    });
+    var list = state.models[id] || [];
+    el('models').innerHTML = list.map(function(m){return '<option value="'+esc(m)+'">'}).join('');
+    el('model').value = localStorage.getItem('rd_model_'+id) || (list[0]||'');
+    el('key').disabled = (id === 'dry-run');
+    el('testKey').disabled = (id === 'dry-run');
+    el('keyRes').textContent = ''; el('keyRes').className = 'keyres';
+    var hints = {
+      'dry-run': 'Оффлайн-режим: ключ не нужен, проверка детерминированная и мгновенная.',
+      'cloudru': 'API-ключ Cloud.ru Foundation Models (Key Secret вида base64.hex) из раздела Foundation Models → API-ключи. Модели GigaChat доступны как GigaChat/GigaChat-4-708B-A41 и др. На диск не сохраняется.',
+      'gigachat': 'Ключ авторизации GigaChat — строка Base64 (client_id:client_secret) из личного кабинета GigaChat API. Ключ Cloud.ru (вида base64.hex) тоже подойдёт — провайдер переключится сам.',
+      'openai': 'API-ключ OpenAI-совместимого провайдера (base_url задаётся в config.yaml). На диск не сохраняется.'
+    };
+    el('keyHint').textContent = hints[id] || hints['gigachat'];
+    el('key').placeholder = (id === 'cloudru') ? 'API-ключ Cloud.ru (base64.hex)' : 'ключ авторизации GigaChat (Base64)';
+  }
+  function isCloudRuKey(k){
+    return /^[A-Za-z0-9+/=_-]{16,}\.[0-9a-fA-F]{16,}$/.test(String(k||'').replace(/\s+/g,''));
+  }
+  el('model').addEventListener('change', function(){
+    localStorage.setItem('rd_model_'+state.provider, el('model').value);
+  });
+  el('key').addEventListener('input', function(){
+    el('keyRes').textContent=''; el('keyRes').className='keyres';
+    var v = el('key').value.trim();
+    if (isCloudRuKey(v) && state.provider !== 'cloudru' && state.provider !== 'dry-run'){
+      selectProvider('cloudru');
+      el('key').value = v;
+      el('keyRes').className='keyres ok';
+      el('keyRes').textContent='Ключ формата Cloud.ru — выбран провайдер Cloud.ru (Foundation Models).';
+    }
+  });
+  el('testKey').onclick = function(){
+    var res = el('keyRes');
+    if (state.provider === 'dry-run'){ res.className='keyres'; res.textContent='Оффлайн-режим: ключ не требуется.'; return; }
+    var key = el('key').value.trim();
+    if (!key){ res.className='keyres bad'; res.textContent='Вставьте ключ API в поле выше.'; return; }
+    res.className='keyres'; res.textContent='Проверяю ключ…';
+    fetch('/api/test-key', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({provider: state.provider, model: el('model').value.trim(), api_key: key})})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
+      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; })
+      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; });
+  };
+  el('clearCache').onclick = function(){
+    fetch('/api/cache', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
+      .then(function(r){ return r.json(); }).then(function(d){
+        refreshCache(); el('cacheStats').textContent += ' · очищено: ' + (d.cleared||0);
+      }).catch(function(){});
+  };
+
+  // файл
+  var drop = el('drop'), fileInput = el('file');
+  el('pick').onclick = function(e){ e.preventDefault(); fileInput.click(); };
+  drop.addEventListener('click', function(e){ if(e.target===drop||e.target.id==='dropTitle') fileInput.click(); });
+  drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', function(){ drop.classList.remove('drag'); });
+  drop.addEventListener('drop', function(e){
+    e.preventDefault(); drop.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', function(){ if (fileInput.files.length) setFile(fileInput.files[0]); });
+  function setFile(f){
+    state.file = f; el('fileName').textContent = f.name + ' · ' + Math.round(f.size/1024) + ' КБ';
+    el('text').value = ''; state.text = '';
+  }
+
+  // пресеты
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function(b){
+    b.onclick = function(){
+      var name = b.dataset.preset;
+      fetch('/api/preset/'+name).then(function(r){return r.text()}).then(function(t){
+        el('text').value = t; state.text = t; state.file = null; fileInput.value='';
+        el('fileName').textContent = 'пример: ' + name;
+        el('text').parentElement.open = true;
+      });
+    };
+  });
+
+  // --- анимация конвейера -----------------------------------------------------
+  var NODES = {orch:'node-orch', rd:'node-rd', logic:'node-logic', agg:'node-agg', report:'node-report'};
+  var BADGES = {orch:'orchBadge', rd:'rdBadge', logic:'logicBadge', agg:'aggBadge', report:'reportBadge'};
+  var STATES = {orch:'orchState', rd:'rdState', logic:'logicState', agg:'aggState', report:'reportState'};
+  var METAS = {rd:'rdMeta', logic:'logicMeta'};
+  function setNode(key, cls){
+    var n = el(NODES[key]); if(!n) return;
+    n.classList.remove('active','done','warn','error','cached');
+    if (cls) n.classList.add(cls);
+  }
+  function setBadge(key, text, cls){
+    var b = el(BADGES[key]); if(!b) return;
+    b.textContent = text; b.className = 'badge' + (cls ? ' ' + cls : '');
+  }
+  function setState(key, html){ var e = el(STATES[key]); if(e) e.innerHTML = html; }
+  function setMeta(key, text){ var e = el(METAS[key]); if(e) e.textContent = text; }
+  function setConnector(id, cls){ var c = el(id); if(c) c.className = 'connector' + (cls ? ' ' + cls : ''); }
+  function resetPipeline(){
+    ['orch','rd','logic','agg','report'].forEach(function(k){
+      setNode(k, ''); setBadge(k, 'ожидает', ''); setMeta(k, '—');
+    });
+    setState('orch', 'Готов принять работу');
+    setState('rd', 'Ожидает запуска');
+    setState('logic', 'Ожидает запуска');
+    setState('agg', 'Ожидает вердикты агентов');
+    setState('report', 'Ожидает результатов проверки');
+    ['c1','c2','c3'].forEach(function(id){ setConnector(id, ''); });
+    el('eventLog').innerHTML = '';
+    el('logCount').textContent = '';
+    el('jobElapsed').textContent = '';
+    el('bar').style.width = '2%';
+    state.agents = {}; state.errors = {};
+  }
+  function nowTime(){
+    var d = new Date();
+    function p(n){ return (n<10?'0':'')+n; }
+    return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  }
+  function addLog(text, kind){
+    var log = el('eventLog');
+    if (log.querySelector('.log-empty')) log.innerHTML = '';
+    var li = document.createElement('li');
+    li.className = 'log-item' + (kind ? ' kind-' + kind : '');
+    li.innerHTML = '<span class="lt">' + nowTime() + '</span><span class="li">' + esc(text) + '</span>';
+    log.appendChild(li);
+    log.scrollTop = log.scrollHeight;
+    el('logCount').textContent = log.children.length + ' событий';
+  }
+  function agentName(agent){ return agent === 'rd' ? 'Агент РД' : 'Агент логики'; }
+  function fmtSec(ms){ return (Math.max(0, ms)/1000).toFixed(ms < 10000 ? 2 : 1) + ' с'; }
+
+  function applyEvent(ev){
+    var t = ev.type || '';
+    if (t === 'queued_done'){
+      setState('orch', 'Задача взята воркером очереди');
+      addLog('Оркестратор: ' + (ev.message || 'задача взята в работу'), '');
+    } else if (t === 'extract_start'){
+      setNode('orch', 'active'); setBadge('orch', 'работает', '');
+      setState('orch', 'Извлечение текста из файла<span class="dots"></span>');
+      addLog('Оркестратор: извлечение текста из файла', '');
+    } else if (t === 'extract_done'){
+      setState('orch', 'Текст готов: ' + (ev.chars||0) + ' символов, заголовков: ' + (ev.headings||0));
+      addLog('Оркестратор: текст извлечён (' + (ev.chars||0) + ' символов, ' + (ev.headings||0) + ' заголовков)', 'ok');
+    } else if (t === 'orchestrator'){
+      setNode('orch', 'active'); setBadge('orch', 'работает', '');
+      setState('orch', esc(ev.message || 'Подготовка') + '<span class="dots"></span>');
+      setConnector('c1', 'active');
+      addLog('Оркестратор: ' + (ev.message || 'подготовка') + (ev.model ? ' · ' + ev.model : '') +
+             (ev.recheck ? ' · перепроверка вкл.' : '') + (ev.cache_enabled === false ? ' · кэш выкл.' : ''), '');
+    } else if (t === 'agent_start'){
+      var k = ev.agent;
+      setNode(k, 'active'); setBadge(k, 'работает', '');
+      setState(k, (ev.mode === 'cloud' ? 'Агент думает, запрос к модели' : 'Проверка по чек-листу') + '<span class="dots"></span>');
+      setMeta(k, 'режим: ' + (ev.mode === 'cloud' ? 'модель' : 'dry-run'));
+      addLog('Оркестратор → ' + agentName(k) + ': запуск (' + (ev.mode === 'cloud' ? 'облачная модель' : 'dry-run') + ')', '');
+    } else if (t === 'cache_hit'){
+      setNode(ev.agent, 'cached'); setBadge(ev.agent, 'кэш', '');
+      addLog('⚡ ' + agentName(ev.agent) + ': ответ взят из кэша, запрос к модели не потребовался', 'cache');
+    } else if (t === 'recheck_start'){
+      setState(ev.agent, 'Перепроверка замечаний моделью<span class="dots"></span>');
+      addLog('↻ ' + agentName(ev.agent) + ': перепроверка замечаний (второй проход)', '');
+    } else if (t === 'recheck_done'){
+      var rc = 'подтверждено: ' + (ev.confirmed||0) + ', отклонено: ' + (ev.rejected||0);
+      addLog('↻ ' + agentName(ev.agent) + ': перепроверка — ' + rc, (ev.rejected ? 'warn' : 'ok'));
+    } else if (t === 'agent_warning'){
+      addLog('⚠ ' + agentName(ev.agent) + ': ' + (ev.message || ''), 'warn');
+    } else if (t === 'agent_error'){
+      state.errors[ev.agent] = ev.message || 'ошибка';
+      setNode(ev.agent, 'error'); setBadge(ev.agent, 'ошибка', '');
+      setState(ev.agent, 'Ошибка модели: ' + esc(String(ev.message||'').slice(0, 180)));
+      addLog('✗ ' + agentName(ev.agent) + ': ' + (ev.message || 'ошибка') + (ev.fallback ? ' → офлайн-фолбэк' : ''), 'error');
+    } else if (t === 'agent_done'){
+      var a = ev.agent;
+      var info = {status: ev.status, score: ev.score, defects: ev.defects, duration_ms: ev.duration_ms, cache_hit: ev.cache_hit, fallback: ev.fallback};
+      state.agents[a] = info;
+      var badge = 'готово', cls = 'done', stText = '';
+      if (ev.fallback){ cls = 'warn'; badge = 'фолбэк'; stText = 'Модель недоступна — офлайн-эвристики (CLOUD_FALLBACK)'; }
+      else if (ev.cache_hit){ cls = 'cached'; badge = 'кэш'; stText = 'Ответ из кэша · ' + STATUS[ev.status]; }
+      else { stText = 'Вердикт агента: ' + (STATUS[ev.status] || ev.status); }
+      setNode(a, cls); setBadge(a, badge, '');
+      setState(a, esc(stText));
+      var meta = 'балл: ' + (ev.score != null ? ev.score : '—') + ' · замечаний: ' + (ev.defects||0) +
+                 ' · ' + fmtSec(ev.duration_ms||0) + (ev.cache_hit ? ' · из кэша' : '') + (ev.fallback ? ' · фолбэк' : '');
+      setMeta(a, meta);
+      el(el(a === 'rd' ? 'rdBar' : 'logicBar')).style.width = Math.round((ev.score||0)*100) + '%';
+      addLog((ev.fallback ? '⚠ ' : '✓ ') + agentName(a) + ': ' + (STATUS[ev.status] || ev.status) + ' · ' +
+             meta, ev.fallback ? 'warn' : (ev.status === 'fail' ? 'warn' : 'ok'));
+    } else if (t === 'aggregate'){
+      setConnector('c1', 'done'); setConnector('c2', 'done');
+      setNode('agg', 'done'); setBadge('agg', 'D4', '');
+      setState('agg', 'Итог: <b>' + esc(STATUS[ev.status] || ev.status) + '</b> · взвешенный балл: <b>' +
+               esc(ev.total) + '</b> · порог: ' + esc(ev.threshold));
+      setConnector('c3', 'active');
+      addLog('Оркестратор: агрегация D4 → ' + (STATUS[ev.status] || ev.status) + ' (балл ' + ev.total + ')', 'ok');
+    } else if (t === 'report'){
+      setConnector('c3', 'done');
+      setNode('report', 'done'); setBadge('report', 'готово', '');
+      setState('report', esc(ev.message || 'Отчёт PDF / JSON / HTML сформирован'));
+      addLog('Оркестратор: отчёт готов (PDF · JSON · HTML)', 'ok');
+    } else if (t === 'job_done'){
+      setNode('report', 'done');
+      if (!el('reportBadge').textContent || el('reportBadge').textContent === 'ожидает'){
+        setBadge('report', 'готово', ''); setState('report', 'Проверка завершена, отчёт доступен для скачивания');
+      }
+    } else if (t === 'job_error'){
+      setNode('report', 'error'); setBadge('report', 'ошибка', '');
+      setState('report', 'Проверка не выполнена: ' + esc(ev.message || ''));
+      addLog('✗ Задача завершилась ошибкой: ' + (ev.message || ''), 'error');
+    }
+  }
+  function applyEventsUpTo(evs){
+    for (var i = state.seenEvents; i < evs.length; i++) applyEvent(evs[i]);
+    state.seenEvents = evs.length;
+  }
+  function replayRemaining(evs, done){
+    if (state.seenEvents >= evs.length){ done(); return; }
+    state.replaying = true;
+    var i = state.seenEvents;
+    function step(){
+      if (i >= evs.length){ state.replaying = false; done(); return; }
+      applyEvent(evs[i]); i++; state.seenEvents = i;
+      state.timer = setTimeout(step, 240);
+    }
+    state.timer = setTimeout(step, 180);
+  }
+
+  // --- запуск и опрос задачи --------------------------------------------------
+  el('run').onclick = function(){
+    if (state.running) return;
+    var text = el('text').value.trim();
+    if (!state.file && !text){ showError('Выберите файл работы или вставьте текст.'); return; }
+    var fd = new FormData();
+    if (state.file) fd.append('file', state.file, state.file.name);
+    else fd.append('text', text);
+    fd.append('provider', state.provider);
+    fd.append('model', el('model').value.trim());
+    fd.append('api_key', el('key').value.trim());
+    fd.append('recheck', el('recheck').checked ? '1' : '0');
+    fd.append('use_cache', el('useCache').checked ? '1' : '0');
+
+    state.running = true; state.jobId = null; state.seenEvents = 0; state.replaying = false;
+    state.startedAt = Date.now();
+    el('run').disabled = true; el('run').textContent = 'Проверяем…';
+    el('empty').hidden = true; el('resultCard').hidden = true;
+    el('progressCard').hidden = false; el('err').hidden = true;
+    el('stage').textContent = 'Отправка задачи в очередь…';
+    resetPipeline();
+    if (state.timer) clearTimeout(state.timer);
+    if (state.elapsedTimer) clearInterval(state.elapsedTimer);
+    state.elapsedTimer = setInterval(function(){
+      if (!state.running) return;
+      el('jobElapsed').textContent = '· ' + ((Date.now() - state.startedAt)/1000).toFixed(1) + ' с';
+    }, 200);
+    addLog('Оркестратор: задача отправлена, провайдер ' + state.provider +
+           (el('recheck').checked ? ', перепроверка вкл.' : '') +
+           (el('useCache').checked ? ', кэш вкл.' : ', кэш выкл.'), '');
+
+    fetch('/api/check', {method:'POST', body: fd})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
+      .then(function(d){ state.jobId = d.job_id; poll(); })
+      .catch(function(e){ finishError(e.message); });
+  };
+
+  function poll(){
+    if (!state.jobId || state.replaying) return;
+    fetch('/api/job/'+state.jobId).then(function(r){return r.json()}).then(function(j){
+      if (state.replaying) return;
+      var evs = j.events || [];
+      var p = j.progress || 0;
+      el('bar').style.width = Math.max(2, p) + '%';
+      if (j.stage) el('stage').textContent = j.stage;
+      if (j.state === 'done'){
+        replayRemaining(evs, function(){ finishDone(j); });
+        return;
+      }
+      if (evs.length > state.seenEvents) applyEventsUpTo(evs);
+      if (j.state === 'queued'){
+        setNode('orch', 'active'); setBadge('orch', 'в очереди', '');
+        setState('orch', 'Задача в очереди<span class="dots"></span>');
+      }
+      if (j.state === 'error'){
+        finishError(j.error || 'неизвестная ошибка');
+      } else {
+        state.timer = setTimeout(poll, 280);
+      }
+    }).catch(function(e){ finishError(e.message); });
+  }
+
+  function stopTimers(){
+    if (state.timer) clearTimeout(state.timer);
+    if (state.elapsedTimer) clearInterval(state.elapsedTimer);
+    state.elapsedTimer = null;
+  }
+  function finishDone(j){
+    stopTimers();
+    state.running = false; state.replaying = false; state.seenEvents = (j.events||[]).length;
+    el('run').disabled = false; el('run').textContent = 'Проверить работу';
+    el('bar').style.width = '100%'; el('stage').textContent = 'Готово';
+    var dur = j.started && j.finished ? (j.finished - j.started) : ((Date.now() - state.startedAt)/1000);
+    el('jobElapsed').textContent = '· ' + dur.toFixed(1) + ' с';
+    renderResult(j.result);
+    refreshCache();
+  }
+  function finishError(msg){
+    stopTimers();
+    state.running = false; state.replaying = false;
+    el('run').disabled = false; el('run').textContent = 'Проверить работу';
+    el('progressCard').hidden = false;
+    el('err').hidden = false; el('err').textContent = 'Ошибка: ' + msg;
+    el('stage').textContent = 'Проверка не выполнена';
+    setNode('report', 'error'); setBadge('report', 'ошибка', ''); setState('report', 'Проверка не выполнена');
+    addLog('✗ Ошибка: ' + msg, 'error');
+  }
+  function showError(msg){
+    el('progressCard').hidden = false; el('err').hidden = false; el('err').textContent = msg;
+    el('stage').textContent = 'Ожидание данных';
+  }
+
+  // --- результат --------------------------------------------------------------
+  function anchorText(f){
+    var a = f.anchor;
+    if (!a || typeof a !== 'object') return '';
+    if (a.kind === 'missing' || (!a.found && a.kind !== 'not_found')) return 'отсутствует в работе';
+    if (!a.found) return 'цитата не найдена в тексте';
+    var out = 'строка ' + a.line;
+    if (a.section) out += ' · раздел «' + a.section + '»';
+    if (a.partial) out += ' · частичное совпадение';
+    return out;
+  }
+  function renderResult(payload){
+    var r = payload.result || {};
+    var m = r.meta || {};
+    var cls = r.status === 'pass' ? 'v-pass' : (r.status === 'pass_with_remarks' ? 'v-remark' : 'v-fail');
+    el('verdict').className = 'verdict ' + cls;
+    el('verdict').textContent = STATUS[r.status] || r.status || '—';
+    var badges = '';
+    if (r.partial) badges += '<span class="rbadge warn">частичный результат</span>';
+    if (m.cache_hits) badges += '<span class="rbadge cache">⚡ из кэша: ' + esc(m.cache_hits) + '</span>';
+    if (m.recheck_used) badges += '<span class="rbadge ok">↻ перепроверка выполнена</span>';
+    if ((m.cloud_errors||[]).length) badges += '<span class="rbadge warn">фолбэк: ' + esc((m.cloud_errors||[]).length) + '</span>';
+    el('resultBadges').innerHTML = badges;
+    var s = r.scores || {};
+    el('sRd').textContent = s.rd != null ? s.rd : '—';
+    el('sLogic').textContent = s.logic != null ? s.logic : '—';
+    el('sTotal').textContent = s.total != null ? s.total : '—';
+
+    var html = '';
+    (r.findings || []).forEach(function(f){
+      var rule = f.rule || {};
+      var anchor = anchorText(f);
+      var whereCls = (f.anchor && !f.anchor.found && f.anchor.kind === 'not_found') ? ' bad' : '';
+      var vbadge = '';
+      if ('verified' in f) vbadge = '<span class="rbadge ' + (f.verified ? 'ok' : 'warn') + '">' + (f.verified ? '✓ цитата подтверждена' : 'цитата не найдена') + '</span>';
+      html += '<div class="fcard sev-' + esc(f.severity||'info') + '">' +
+        '<div class="ftop"><span class="fcode">' + esc(f.code) + '</span>' +
+        '<span class="sev sev-' + esc(f.severity||'info') + '">' + esc(SEV[f.severity]||f.severity||'') + '</span>' +
+        (rule.clause ? '<span class="frule">п. ' + esc(rule.clause) + ' РД КнАГУ 013-2016</span>' : (f.agent === 'logic' ? '<span class="frule">критерии логики</span>' : '')) +
+        (anchor ? '<span class="fwhere' + whereCls + '">' + esc(anchor) + '</span>' : '') + vbadge + '</div>' +
+        '<div class="fmsg">' + esc(f.message) + '</div>' +
+        (f.quote ? '<div class="fquote">«' + esc(f.quote.slice(0,300)) + '»</div>' : '') +
+        (rule.requirement ? '<div class="freq"><b>Требование РД:</b> ' + esc(rule.requirement) + '</div>' : '') +
+        (f.recommendation ? '<div class="ffix"><b>Как исправить:</b> ' + esc(f.recommendation) + '</div>' : '') +
+        '</div>';
+    });
+    if (!html) html = '<div class="ok-note" style="color:var(--ok);font-weight:600;font-size:13px">Замечаний нет — работа соответствует проверенным пунктам.</div>';
+    el('findings').innerHTML = html;
+
+    var checks = m.checks || {};
+    var rows = '', total = 0;
+    ['rd','logic'].forEach(function(agent){
+      (checks[agent] || []).forEach(function(it){
+        total++;
+        var rule = it.rule || {};
+        rows += '<tr><td class="mono">' + esc(it.code) + '</td><td>' + esc(agent) + '</td>' +
+          '<td class="st-' + esc(it.status) + '">' + (it.status === 'ok' ? 'выполнено' : 'нарушение') + '</td>' +
+          '<td>' + (rule.clause ? 'п. ' + esc(rule.clause) : '—') + '</td>' +
+          '<td>' + esc(it.message || '') + '</td></tr>';
+      });
+    });
+    if (total){
+      el('checksBox').hidden = false;
+      el('checksSummary').textContent = 'Проверенные пункты (' + total + ')';
+      el('checksTable').innerHTML = '<table><thead><tr><th>Код</th><th>Агент</th><th>Статус</th><th>Пункт РД</th><th>Результат</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    } else { el('checksBox').hidden = true; }
+
+    var errs = m.cloud_errors || [];
+    if (errs.length){
+      el('warn').hidden = false;
+      el('warn').textContent = 'Модель недоступна, применены оффлайн-эвристики: ' + errs.join('; ');
+    } else { el('warn').hidden = true; }
+
+    var w = m.weights_used || {};
+    var extra = '';
+    if (m.cache_hits) extra += ' · из кэша: ' + esc(m.cache_hits);
+    if (m.recheck_used) extra += ' · перепроверка: вкл.';
+    el('meta').innerHTML = 'Провайдер: <b>'+esc(payload.provider||m.provider||m.mode)+'</b> · модель: <b>'+
+      esc(payload.model||m.model||'—')+'</b> · порог: '+esc(m.threshold_used)+' · веса: rd '+esc(w.rd)+
+      ' / logic '+esc(w.logic)+esc(extra)+'<br>Файл: '+esc(payload.file||m.report||'—')+' · символов: '+esc(m.text_chars != null ? m.text_chars : '—')+
+      ' · заголовков найдено: '+esc(m.structure_headings != null ? m.structure_headings : '—');
+
+    el('dlPdf').href = '/api/job/'+state.jobId+'/report.pdf';
+    el('dlJson').href = '/api/job/'+state.jobId+'/report.json';
+    el('dlHtml').href = '/api/job/'+state.jobId+'/report.html';
+    el('resultCard').hidden = false;
+    el('resultCard').scrollIntoView({behavior:'smooth', block:'start'});
+  }
+})();
+</script>
+</body></html>

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AggregateResult",
-  "description": "Сводный вердикт оркестратора по отчёту студента (dry-run: детерминирован).",
+  "description": "Сводный вердикт оркестратора по отчёту студента (dry-run детерминирован; cloud_ai — модель с оффлайн-фолбэком). v1.1: замечания обогащены правилом РД, якорем в тексте и рекомендацией.",
   "type": "object",
   "required": ["status", "scores", "findings", "partial", "meta"],
   "properties": {
@@ -25,11 +25,41 @@
         "required": ["agent", "severity", "message"],
         "properties": {
           "agent":    { "enum": ["rd", "logic"] },
-          "code":     { "type": "string", "description": "Код пункта чек-листа (rd) или критерия (logic)." },
+          "code":     { "type": "string", "description": "Код пункта чек-листа РД (RD-xx), критерия логики (LOG-xx) или служебный: CLOUD_FALLBACK, AGENT_UNAVAILABLE." },
           "severity": { "enum": ["critical", "major", "minor", "info"] },
           "message":  { "type": "string" },
-          "quote":    { "type": "string", "description": "Цитата из отчёта (для logic — место дефекта)." },
-          "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Вес замечания; растёт при согласии обоих агентов (A3)." }
+          "quote":    { "type": "string", "description": "Дословная цитата-якорь из текста отчёта (до 200 символов) либо «отсутствует: …»." },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Уверенность замечания (1.0 — подтверждено, 0.5 — эвристика/не ответил)." },
+          "rule": {
+            "type": "object",
+            "description": "Правило РД из skills/checklist_rd.md (только для агента rd и кодов RD-xx).",
+            "properties": {
+              "code":        { "type": "string" },
+              "clause":      { "type": "string", "description": "Пункт РД, например «5.1»." },
+              "requirement": { "type": "string", "description": "Формулировка требования из чек-листа." },
+              "severity":    { "enum": ["critical", "major", "minor"] },
+              "scope":       { "enum": ["text", "layout"] }
+            }
+          },
+          "anchor": {
+            "type": "object",
+            "description": "Где в исходном тексте находится нарушение.",
+            "properties": {
+              "found":    { "type": "boolean" },
+              "kind":     { "enum": ["quote", "partial", "missing", "not_found"], "description": "quote/partial — цитата найдена; missing — элемент отсутствует; not_found — цитата не найдена." },
+              "line":     { "type": ["integer", "null"], "description": "Номер строки (1-based)." },
+              "column":   { "type": ["integer", "null"], "description": "Колонка начала цитаты в строке (1-based)." },
+              "start":    { "type": ["integer", "null"], "description": "Смещение начала фрагмента в тексте (символы)." },
+              "end":      { "type": ["integer", "null"], "description": "Смещение конца фрагмента в тексте." },
+              "section":  { "type": "string", "description": "Ближайший заголовок раздела выше строки." },
+              "fragment": { "type": "string", "description": "Найденный фрагмент текста (или текст отсутствующего элемента)." },
+              "partial":  { "type": "boolean", "description": "true, если совпала только часть цитаты (строка найденной цитаты)." }
+            }
+          },
+          "recommendation": { "type": "string", "description": "Как исправить нарушение (для rd)." },
+          "verified": { "type": "boolean", "description": "true — цитата подтверждена в тексте или обоснованно отсутствует; false — цитата не найдена." },
+          "recheck_verdict": { "enum": ["confirm", "reject"], "description": "Итог перепроверки замечания (если включена)." },
+          "recheck_reason":  { "type": "string" }
         }
       }
     },
@@ -42,9 +72,30 @@
       "required": ["version", "mode"],
       "properties": {
         "version": { "type": "string", "description": "Версия промптов/схемы, тег git." },
-        "mode":    { "enum": ["dry-run", "live"] },
+        "mode":    { "enum": ["dry-run", "live", "cloud_ai"] },
         "threshold_used": { "type": "number" },
-        "weights_used":   { "type": "object" }
+        "weights_used":   { "type": "object" },
+        "report":         { "type": "string" },
+        "provider":       { "type": "string", "description": "cloudru | gigachat | openai | dry-run." },
+        "model":          { "type": "string" },
+        "cloud_errors":   { "type": "array", "items": { "type": "string" }, "description": "Причины сбоя модели (при оффлайн-фолбэке)." },
+        "fallback_agents": { "type": "array", "items": { "enum": ["rd", "logic"] } },
+        "cache_hits":     { "type": "integer", "minimum": 0, "description": "Сколько ответов агентов взято из кэша модели." },
+        "recheck_used":   { "type": "boolean", "description": "Включена ли перепроверка замечаний." },
+        "checks": {
+          "type": "object",
+          "description": "Все проверенные пункты по агентам: code, status, severity, message, quote, rule, anchor_line, recheck_verdict.",
+          "properties": {
+            "rd":    { "type": "array", "items": { "type": "object" } },
+            "logic": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "agent_meta": {
+          "type": "object",
+          "description": "Метаданные агентов: mode, provider, model, cache_hit, fallback, recheck {mode, confirmed, rejected, checks}."
+        },
+        "text_chars": { "type": "integer", "description": "Символов в извлечённом тексте (заполняет GUI)." },
+        "structure_headings": { "type": "integer", "description": "Заголовков в структуре файла (заполняет GUI)." }
       }
     }
   }

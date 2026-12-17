@@ -1,4 +1,4 @@
-# Оценка качества (Этап 6, 17.12) — сгенерировано `scripts/gen_corpus.py --all`
+# Оценка качества (v1.1, 18.12) — сгенерировано `scripts/gen_corpus.py --all`
 
 Методика (DECISIONS D8): 20 синтетических отчётов с засеянными кодами дефектов
 (`docs/corpus_manifest.json` — ground truth известен генератору, **не** агенту).
@@ -13,31 +13,31 @@ detectable = множество кодов, которые агент умеет
 |---|---|---|---|---|---|---|---|
 | corpus/report_01.txt | pass | 1.0 | 1.0 | 1.0 | 0 | 0 | 0 |
 | corpus/report_02.txt | pass | 1.0 | 1.0 | 1.0 | 0 | 0 | 0 |
-| corpus/report_03.txt | pass | 0.85 | 1.0 | 0.925 | 0 | 1 | 1 |
-| corpus/report_04.txt | pass | 0.7 | 1.0 | 0.85 | 0 | 1 | 2 |
+| corpus/report_03.txt | fail | 0.45 | 1.0 | 0.725 | 1 | 0 | 1 |
+| corpus/report_04.txt | fail | 0.3 | 1.0 | 0.65 | 1 | 0 | 2 |
 | corpus/report_05.txt | pass | 0.85 | 1.0 | 0.925 | 1 | 0 | 0 |
 | corpus/report_06.txt | pass | 0.85 | 0.75 | 0.8 | 1 | 0 | 1 |
 | corpus/report_07.txt | pass | 0.85 | 1.0 | 0.925 | 1 | 0 | 0 |
 | corpus/report_08.txt | pass | 0.85 | 1.0 | 0.925 | 1 | 0 | 0 |
 | corpus/report_09.txt | pass | 1.0 | 1.0 | 1.0 | 0 | 0 | 0 |
 | corpus/report_10.txt | pass | 0.85 | 1.0 | 0.925 | 0 | 1 | 1 |
-| corpus/report_11.txt | fail | 0.85 | 0.5 | 0.675 | 1 | 0 | 2 |
+| corpus/report_11.txt | fail | 0.45 | 0.5 | 0.475 | 1 | 0 | 3 |
 | corpus/report_12.txt | pass | 0.85 | 0.75 | 0.8 | 1 | 0 | 1 |
 | corpus/report_13.txt | pass | 0.85 | 0.75 | 0.8 | 1 | 0 | 1 |
-| corpus/report_14.txt | fail | 0.85 | 0.5 | 0.675 | 1 | 1 | 2 |
-| corpus/report_15.txt | pass | 0.7 | 1.0 | 0.85 | 1 | 1 | 1 |
-| corpus/report_16.txt | pass | 0.85 | 1.0 | 0.925 | 0 | 0 | 1 |
+| corpus/report_14.txt | fail | 0.45 | 0.5 | 0.475 | 2 | 0 | 2 |
+| corpus/report_15.txt | fail | 0.3 | 1.0 | 0.65 | 2 | 0 | 1 |
+| corpus/report_16.txt | pass | 1.0 | 1.0 | 1.0 | 0 | 0 | 0 |
 | corpus/report_17.txt | pass | 0.85 | 0.75 | 0.8 | 1 | 1 | 1 |
 | corpus/report_18.txt | pass_with_remarks | 0.55 | 0.75 | 0.65 | 3 | 0 | 1 |
-| corpus/report_19.txt | fail | 0.85 | 0.5 | 0.675 | 1 | 1 | 2 |
+| corpus/report_19.txt | fail | 0.45 | 0.5 | 0.475 | 2 | 0 | 2 |
 | corpus/report_20.txt | pass | 1.0 | 1.0 | 1.0 | 0 | 0 | 0 |
 
 ## 2. Метрики (покрытие засеянных detectable-кодов)
 
-- TP=14, FN=7, FP=17
-- precision=0.452, recall=0.667, F1=0.538
+- TP=19, FN=2, FP=17
+- precision=0.528, recall=0.905, F1=0.667
 - Критичные (RD-08 → rd fail; LOG-09 → логика fail): "
-  RD-08 2/5, LOG-09 3/3 (должно быть N/N)
+  RD-08 5/5, LOG-09 3/3 (должно быть N/N)
 - Слепые зоны v1.0 (засеяны, не detectable): RD-18
 
 ## 3. Статусы (3 уровня, D4)

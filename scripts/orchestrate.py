@@ -1,27 +1,56 @@
-"""Оркестратор (Этап 3): усечение текста, вызов агентов с таймаутом/ретраем,
-агрегация по D4 и частичный результат при отказе агента.
+"""Оркестратор: усечение текста, вызов агентов с таймаутом/ретраем, кэш ответов
+модели, перепроверка замечаний, агрегация по D4 и частичный результат при отказе.
 
-v1.0 (dry-run, Этап 6): агенты возвращают по пунктам (items с кодами чек-листа
-RD-xx / критериев LOG-xx, severity, цитатой ≤200 симв.) — это даёт калибровку:
-покрытие засеянных дефектов корпуса, FP/FN (см. scripts/gen_corpus.py,
-scripts/evaluate_corpus.py, docs/EVALUATION.md).
+v1.1 (18.12.2026):
+  * findings агента РД обогащаются `rule` (пункт РД из checklist_rd.md),
+    `anchor` (строка/колонка/раздел/фрагмент в исходном тексте),
+    `recommendation` (как исправить) и `verified` (цитата подтверждена в тексте);
+  * ответы модели кэшируются в памяти (cache.TTLCache) по ключу
+    provider/model/ключ/промпт/текст; повторная проверка идёт мгновенно;
+  * опциональная перепроверка замечаний моделью (`recheck: true`): второй проход
+    подтверждает или отклоняет каждое замечание, отклонённые снимаются, балл
+    пересчитывается;
+  * события жизненного цикла (`on_event`) для анимации конвейера в GUI:
+    orchestrator, agent_start, agent_done, agent_error, cache_hit, recheck_*,
+    aggregate.
 
 Режим dry_run: `config.dry_run.force_unavailable: [имена]` — детерминированная
-эмуляция отказа агента (тесты Этапа 3). Дедлайн — поток + join(timeout).
+эмуляция отказа агента (тесты). Дедлайн — поток + join(timeout).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import threading
-from pathlib import Path
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 import providers
+import rd_rules
 from aggregate import aggregate_verdict
+from cache import TTLCache, make_key
 
 VALID_AGENT_NAMES = ("rd", "logic")
 CLOUD_PROVIDERS = ("cloud_ai", "cloud", "gigachat", "openai", "compatible", "cloudru", "cloud_ru", "cloud.ru", "foundation")
+
+# In-memory кэш ответов модели (общий для всех задач GUI-процесса).
+LLM_CACHE = TTLCache(max_entries=64, ttl_sec=3600.0)
+
+
+def _emit(on_event: Optional[Callable[[Dict[str, Any]], None]], event_type: str, **fields: Any) -> None:
+    if on_event:
+        try:
+            on_event({"type": event_type, **fields})
+        except Exception:  # pragma: no cover — UI-события не должны ломать проверку
+            pass
+
+
+def _agent_label(name: str) -> str:
+    return "Агент нормоконтроля (РД)" if name == "rd" else "Агент логики"
+
 
 # --- усечение текста (роли/пункт 1 оркестратора) -------------------------------
 
@@ -45,7 +74,7 @@ _RE_HEADING = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\s+|Введение|Заключение|Список использованных источников|"
     r"Аннотация|Содержание|ПРИЛОЖЕНИЕ\s+[А-ЯЁ])"
 )
-_RE_UNIT_NOSPACE = re.compile(r"\d(?:[\u00a0 ])?[кМВт°%]{2,}|\d%")
+_RE_UNIT_NOSPACE = re.compile(r"\d(?:[кМВт]{2,}|[°º][СC]|%)")
 _RE_BASELESS = re.compile(r"\b(очевидно|конечно|безусловно|всем известно|само собой)\b", re.IGNORECASE)
 
 SEVERITY = {
@@ -62,6 +91,7 @@ WEIGHTS_RD = {"struct": 0.40, "dot_heading": 0.15, "numbering": 0.15,
               "where_decode": 0.15, "unit_space": 0.15}
 WEIGHTS_LOGIC = {"goal": 0.25, "conclusion_nonempty": 0.25,
                  "numbered_sections": 0.25, "no_baseless": 0.25}
+STRUCT_ELEMENTS = ("Введение", "Заключение", "Список использованных источников")
 
 
 def _lines(text: str) -> list[str]:
@@ -76,20 +106,32 @@ def _quote(line: str) -> str:
     return line.strip()[:200]
 
 
+def _first_formula_line(lines: list[str]) -> str:
+    for ln in lines:
+        if re.search(r"=\s*.+\(\d+(?:\.\d+)*\)\s*$", ln.strip()):
+            return ln
+    return lines[0] if lines else ""
+
+
 def agent_rd(text: str, config: dict) -> dict:
     """Проверяющий по РД: text-scope пункты checklist_rd.md v1.1 (таблицы A–P,
-    колонка text). items несут коды RD-xx для калибровки (Этап 6)."""
+    колонка text). items несут коды RD-xx, точную цитату-якорь; оркестратор
+    добавляет к ним правило РД, строку/раздел и рекомендацию (rd_rules)."""
     if "rd" in config.get("dry_run", {}).get("force_unavailable", []):
         raise AgentUnavailable("dry-run force: rd")
 
     lines = _lines(text)
-    struct_ok = any(re.search(r"\b(Введение|Заключение|Список использованных источников)\b", ln) for ln in lines)
+    missing = [name for name in STRUCT_ELEMENTS
+               if not any(re.search(rf"\b{re.escape(name)}\b", ln) for ln in lines)]
+    struct_ok = not missing
     heading_lines = [ln for ln in lines if _is_heading(ln)]
     heading_lines = [ln for ln in heading_lines if " : " not in ln and " – " not in ln]  # не библиография
-    dot_ok = not any(ln.rstrip().endswith(".") for ln in heading_lines)
+    bad_headings = [ln for ln in heading_lines if ln.rstrip().endswith(".")]
+    dot_ok = not bad_headings
     numbering_ok = any(re.match(r"^\s*\d+\s+", ln) for ln in lines)
     where_ok = any(re.match(r"^\s*где\s", ln, re.IGNORECASE) for ln in lines)
-    unit_ok = not any(_RE_UNIT_NOSPACE.search(ln) for ln in lines)
+    bad_unit_lines = [ln for ln in lines if _RE_UNIT_NOSPACE.search(ln)]
+    unit_ok = not bad_unit_lines
 
     results = {"struct": struct_ok, "dot_heading": dot_ok, "numbering": numbering_ok,
                "where_decode": where_ok, "unit_space": unit_ok}
@@ -97,9 +139,29 @@ def agent_rd(text: str, config: dict) -> dict:
     total_weight = sum(WEIGHTS_RD.values())
     score = round(ok_weight / total_weight, 3) if total_weight else 1.0
     # статус fail только на critical (RD-08): балл ниже порога даёт не fail, а
-    # pass_with_remarks на уровне агрегации (D4) — так сохраняется трёхуровневый
-    # вердикт v1.0: pass / pass_with_remarks / fail.
+    # pass_with_remarks на уровне агрегации (D4) — так сохраняется
+    # трёхуровневый вердикт: pass / pass_with_remarks / fail.
     status = "fail" if not struct_ok else "pass"
+
+    quotes = {
+        "struct": ("отсутствует: " + ", ".join(missing)) if missing else "",
+        "dot_heading": _quote(bad_headings[0]) if bad_headings else "",
+        "numbering": _quote(lines[0]) if (not numbering_ok and lines) else "",
+        "where_decode": _quote(_first_formula_line(lines)) if not where_ok else "",
+        "unit_space": _quote(bad_unit_lines[0]) if bad_unit_lines else "",
+    }
+    messages = {
+        "struct": ("обязательные структурные элементы (Введение/Заключение/Список источников) на месте"
+                   if struct_ok else
+                   "отсутствуют обязательные структурные элементы: " + ", ".join(missing)),
+        "dot_heading": "заголовки без точки в конце" if dot_ok else "заголовок с точкой в конце",
+        "numbering": "нумерация разделов арабскими цифрами присутствует" if numbering_ok
+                     else "нет нумерованных разделов",
+        "where_decode": "расшифровка «где» после формулы есть" if where_ok
+                        else "после формулы нет расшифровки «где»",
+        "unit_space": "пробел между числом и единицей соблюдается" if unit_ok
+                      else "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
+    }
 
     items = []
     for key, ok in results.items():
@@ -107,17 +169,8 @@ def agent_rd(text: str, config: dict) -> dict:
         items.append({
             "agent": "rd", "code": code, "status": "ok" if ok else "defect",
             "severity": severity, "weight": WEIGHTS_RD[key],
-            "message": {
-                "struct": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте"
-                            if ok else "отсутствует обязательный структурный элемент (Введение/Заключение/Список использованных источников)",
-                "dot_heading": "заголовки без точки в конце" if ok else "заголовок с точкой в конце",
-                "numbering": "нумерация разделов арабскими цифрами присутствует" if ok else "нет нумерованных разделов",
-                "where_decode": "расшифровка «где» после формулы есть" if ok else "нет расшифровки «где» после формулы",
-                "unit_space": "пробел между числом и единицей соблюдается" if ok else "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
-            }[key],
-            "quote": "" if ok else _quote(next(ln for ln in (heading_lines if key == "dot_heading" else lines)
-                                              if (ln.rstrip().endswith(".") if key == "dot_heading"
-                                                  else (_RE_UNIT_NOSPACE.search(ln) if key == "unit_space" else False))) if key in ("dot_heading", "unit_space") else (lines[0] if lines else "")),
+            "message": messages[key],
+            "quote": quotes[key],
             "confidence": 1.0 if ok else 0.5,
         })
     return {"agent": "rd", "status": status, "score": score, "items": items, "unavailable": False,
@@ -127,7 +180,7 @@ def agent_rd(text: str, config: dict) -> dict:
 def agent_logic(text: str, config: dict) -> dict:
     """Проверяющий по логике: text-scope подмножество criteria_logic.md v1.0
     (LOG: цель, непустое заключение, нумерованные разделы, отсутствие
-    бездоказательных маркеров в заключении). items несут коды LOG-xx (Этап 6)."""
+    бездоказательных маркеров в заключении). items несут коды LOG-xx."""
     if "logic" in config.get("dry_run", {}).get("force_unavailable", []):
         raise AgentUnavailable("dry-run force: logic")
 
@@ -149,6 +202,16 @@ def agent_logic(text: str, config: dict) -> dict:
     score = round(ok_weight / total_weight, 3) if total_weight else 1.0
     status = "fail" if not conclusion_ok else "pass"
 
+    # цитата-якорь для каждого замечания — реальная строка текста (или «отсутствует»)
+    bad_baseless = next((ln.strip() for ln in conclusion_text.splitlines() if _RE_BASELESS.search(ln)), "")
+    quotes = {
+        "goal": "" if goal_ok else "отсутствует: цель работы",
+        "conclusion_nonempty": ("" if conclusion_ok else
+                                 ("отсутствует: Заключение" if conclusion_idx is None
+                                  else lines[conclusion_idx])),
+        "numbered_sections": "" if numbered_ok else _quote(lines[0] if lines else ""),
+        "no_baseless": "" if no_baseless_ok else _quote(bad_baseless or (conclusion_text.splitlines()[0] if conclusion_text else "")),
+    }
     items = []
     for key, ok in results.items():
         code, severity = SEVERITY[key]
@@ -162,7 +225,7 @@ def agent_logic(text: str, config: dict) -> dict:
                 "no_baseless": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)" if ok
                                else "в заключении бездоказательный маркер (очевидно/всем известно/...)",
             }[key],
-            "quote": "" if ok else _quote(conclusion_text.splitlines()[0] if conclusion_text else lines[0] if lines else ""),
+            "quote": quotes[key],
             "confidence": 1.0 if ok else 0.5,
         })
     return {"agent": "logic", "status": status, "score": score, "items": items, "unavailable": False,
@@ -213,7 +276,7 @@ def run_agent(agent_fn, name: str, text: str, config: dict) -> dict:
             "unavailable": True, "meta": {"reason": f"agent {name} unavailable"}}
 
 
-# --- облачные агенты (GigaChat / OpenAI-совместимые) ---------------------------
+# --- облачные агенты (Cloud.ru / GigaChat / OpenAI-совместимые) -----------------
 
 CODE_META = {
     "RD-08": ("rd", 0.40, "critical"),
@@ -227,20 +290,28 @@ CODE_META = {
     "LOG-09": ("logic", 0.25, "critical"),
 }
 
+PROMPT_VERSION = {"rd": "rd-v1.2", "logic": "logic-v1.0", "recheck": "recheck-v1.0"}
+
 SYSTEM_PROMPTS = {
     "rd": (
         "Ты — нормоконтролёр студенческих работ по РД ФГБОУ ВО «КнАГУ» 013-2016 "
         "«Текстовые студенческие работы. Правила оформления».\n"
-        "Проверь текст отчёта по пунктам (код — вес, тяжесть):\n"
-        "- RD-08 — 0.40, critical: наличие обязательных структурных элементов "
+        "Проверь текст отчёта строго по пяти пунктам чек-листа (код — вес, тяжесть):\n"
+        "- RD-08 — 0.40, critical (п. 4): наличие обязательных структурных элементов "
         "(Введение, Заключение, Список использованных источников).\n"
-        "- RD-16 — 0.15, major: заголовки без точки в конце.\n"
-        "- RD-20 — 0.15, major: нумерация разделов арабскими цифрами.\n"
-        "- RD-27 — 0.15, major: после формулы есть расшифровка символов со слова «где».\n"
-        "- RD-30 — 0.15, major: пробел между числом и единицей измерения (100 кВт, 40 °С).\n"
+        "- RD-16 — 0.15, major (п. 5.1): заголовки без точки в конце.\n"
+        "- RD-20 — 0.15, major (п. 5.2): нумерация разделов арабскими цифрами без точки после номера.\n"
+        "- RD-27 — 0.15, major (п. 5.4): после формулы есть расшифровка символов со слова «где» "
+        "(с новой строки, без двоеточия).\n"
+        "- RD-30 — 0.15, major (п. 5.6): пробел между числом и единицей измерения (100 кВт, 40 °С); "
+        "знак градуса — без пробела перед ним.\n"
+        "По каждому пункту верни отдельный элемент items (ровно 5 кодов: RD-08, RD-16, RD-20, RD-27, RD-30).\n"
+        "Поле quote — ТОЧНАЯ дословная цитата из текста (до 200 символов) в месте нарушения: "
+        "строка заголовка с точкой, строка формулы без «где», строка с «100кВт» и т. п. "
+        "Если элемент отсутствует — напиши в quote «отсутствует: …». Не придумывай цитаты.\n"
         "Верни ТОЛЬКО JSON без пояснений и markdown:\n"
         '{"status":"pass|fail","score":0.0,"items":[{"code":"RD-08","status":"ok|defect",'
-        '"severity":"critical|major|minor","message":"кратко","quote":"цитата до 200 символов",'
+        '"severity":"critical|major|minor","message":"кратко","quote":"точная цитата до 200 символов",'
         '"confidence":0.0}]}\n'
         "Правило: status=fail только при critical-дефекте; иначе pass. "
         "score = доля выполненных весов (0..1). Проверяй только то, что видно в тексте."
@@ -261,6 +332,17 @@ SYSTEM_PROMPTS = {
         "score = доля выполненных весов (0..1)."
     ),
 }
+
+RECHECK_SYSTEM_PROMPT = (
+    "Ты — контролёр качества проверки студенческого отчёта. Тебе дают список замечаний "
+    "(JSON) и текст отчёта. Для каждого замечания проверь, подтверждается ли оно текстом:\n"
+    "- confirm — нарушение действительно есть и цитата соответствует тексту;\n"
+    "- reject — замечание ошибочно, цитаты в тексте нет или правило не нарушено.\n"
+    "Верни ТОЛЬКО JSON без пояснений и markdown:\n"
+    '{"checks":[{"code":"RD-16","quote":"цитата из замечания","verdict":"confirm|reject",'
+    '"reason":"кратко почему"}]}\n'
+    "В checks должно быть ровно столько элементов, сколько замечаний во входном списке."
+)
 
 
 def cloud_config(config: dict, api_key: str | None = None) -> dict:
@@ -340,41 +422,282 @@ def normalize_cloud_verdict(agent: str, raw: str) -> dict:
     }
 
 
-def _cloud_agent(name: str, text: str, cloud_cfg: dict) -> dict:
+# --- кэш ответов модели -------------------------------------------------------
+
+def _chat_cache_key(prefix: str, agent: str, messages: list[dict], cloud_cfg: dict) -> str:
+    """Ключ кэша: провайдер/модель/base_url + sha256(ключа) + промпт + сообщения."""
+    key_hash = hashlib.sha256(str(cloud_cfg.get("api_key") or "").encode("utf-8")).hexdigest()
+    # версия промпта: для перепроверки — своя (recheck-*), а не версия агента
+    prompt_version = PROMPT_VERSION.get(prefix) or PROMPT_VERSION.get(agent, "v1")
+    return make_key(
+        prefix, agent, cloud_cfg.get("provider"), cloud_cfg.get("model"),
+        cloud_cfg.get("base_url") or "", key_hash, prompt_version,
+        json.dumps(messages, ensure_ascii=False, sort_keys=True),
+    )
+
+
+def _chat_cached(messages: list[dict], cloud_cfg: dict, *, prefix: str, agent: str,
+                 cache: Optional[TTLCache], use_cache: bool) -> tuple[str, bool]:
+    key = _chat_cache_key(prefix, agent, messages, cloud_cfg) if (cache and use_cache) else ""
+    if key:
+        cached = cache.get(key)
+        if isinstance(cached, str) and cached:
+            return cached, True
+    raw = providers.chat(messages, cloud_cfg)
+    if key and isinstance(raw, str) and raw:
+        cache.set(key, raw)
+    return raw, False
+
+
+def _cloud_agent(name: str, text: str, cloud_cfg: dict, *,
+                 cache: Optional[TTLCache] = None, use_cache: bool = True) -> dict:
     if not cloud_cfg.get("api_key"):
         raise RuntimeError("не указан ключ API (введите ключ в настройках или задайте CLOUD_AI_API_KEY)")
     messages = [
         {"role": "system", "content": SYSTEM_PROMPTS[name]},
         {"role": "user", "content": f"Текст отчёта:\n\n{text}"},
     ]
-    raw = providers.chat(messages, cloud_cfg)
+    raw, cache_hit = _chat_cached(messages, cloud_cfg, prefix="chat", agent=name,
+                                  cache=cache, use_cache=use_cache)
     verdict = normalize_cloud_verdict(name, raw)
     verdict["meta"] = {
         "mode": "cloud_ai",
         "provider": cloud_cfg.get("provider"),
         "model": cloud_cfg.get("model"),
+        "cache_hit": cache_hit,
     }
     return verdict
 
 
+def recheck_cloud_verdict(agent: str, verdict: dict, text: str, cloud_cfg: dict, *,
+                          cache: Optional[TTLCache] = None, use_cache: bool = True) -> dict:
+    """Второй проход (перепроверка): модель подтверждает или отклоняет замечания.
+
+    Отклонённые замечания переводятся в `ok` (снимаются из findings), балл и
+    статус агента пересчитываются по весам CODE_META. При отсутствии замечаний
+    второй запрос не делается.
+    """
+    items = verdict.get("items") or []
+    defects = [it for it in items if it.get("status") == "defect"]
+    meta = verdict.setdefault("meta", {})
+    if not defects:
+        meta["recheck"] = {"enabled": True, "mode": "model", "confirmed": 0, "rejected": 0, "checks": []}
+        return verdict
+
+    payload = [{"code": it.get("code"), "message": it.get("message"), "quote": it.get("quote", "")}
+               for it in defects]
+    messages = [
+        {"role": "system", "content": RECHECK_SYSTEM_PROMPT},
+        {"role": "user", "content": (
+            "Замечания для перепроверки (JSON):\n"
+            + json.dumps(payload, ensure_ascii=False)
+            + f"\n\nТекст отчёта:\n\n{text}"
+        )},
+    ]
+    raw, _ = _chat_cached(messages, cloud_cfg, prefix="recheck", agent=agent,
+                          cache=cache, use_cache=use_cache)
+    data = providers.parse_json_object(raw)
+    checks_in = data.get("checks")
+    if not isinstance(checks_in, list) or not checks_in:
+        raise ValueError("перепроверка: модель не вернула список checks")
+
+    remaining = list(defects)
+    details = []
+    confirmed = rejected = 0
+    for chk in checks_in:
+        if not isinstance(chk, dict) or not remaining:
+            continue
+        code = str(chk.get("code") or "").strip().upper()
+        quote = str(chk.get("quote") or "").strip()
+        target = None
+        for idx, it in enumerate(remaining):
+            if str(it.get("code") or "").upper() == code and (
+                    not quote or quote[:60] in str(it.get("quote") or "") or str(it.get("quote") or "")[:60] in quote):
+                target = remaining.pop(idx)
+                break
+        if target is None:
+            target = remaining.pop(0)
+        v = str(chk.get("verdict") or "confirm").strip().lower()
+        reason = str(chk.get("reason") or "")[:200]
+        is_reject = v in ("reject", "rejected", "refute", "refuted", "no", "false", "отклонить", "нет")
+        if is_reject:
+            rejected += 1
+            target["status"] = "ok"
+            target["recheck_verdict"] = "reject"
+            target["recheck_reason"] = reason
+        else:
+            confirmed += 1
+            target["recheck_verdict"] = "confirm"
+            if reason:
+                target["recheck_reason"] = reason
+        details.append({"code": target.get("code"), "quote": str(target.get("quote") or "")[:80],
+                        "verdict": "reject" if is_reject else "confirm", "reason": reason})
+
+    known_items = [it for it in items if it.get("code") in CODE_META and CODE_META[it["code"]][0] == agent]
+    total_w = sum(CODE_META[it["code"]][1] for it in known_items)
+    ok_w = sum(CODE_META[it["code"]][1] for it in known_items if it.get("status") == "ok")
+    if total_w:
+        verdict["score"] = round(ok_w / total_w, 3)
+    has_critical = any(it.get("status") == "defect" and it.get("severity") == "critical" for it in items)
+    verdict["status"] = "fail" if has_critical else "pass"
+    meta["recheck"] = {"enabled": True, "mode": "model", "confirmed": confirmed, "rejected": rejected, "checks": details}
+    return verdict
+
+
+def recheck_deterministic(agent: str, verdict: dict, text: str) -> dict:
+    """Детерминированная перепроверка (dry-run и офлайн-фолбэк): проверяем, что
+    цитата-якорь каждого замечания действительно есть в тексте (или это
+    обоснованное «отсутствует: …»). Замечания без опоры в тексте снимаются,
+    балл и статус пересчитываются по весам пунктов.
+    """
+    items = verdict.get("items") or []
+    defects = [it for it in items if isinstance(it, dict) and it.get("status") == "defect"]
+    meta = verdict.setdefault("meta", {})
+    if not defects:
+        meta["recheck"] = {"enabled": True, "mode": "anchor", "confirmed": 0,
+                           "rejected": 0, "checks": []}
+        return verdict
+    confirmed = rejected = 0
+    checks = []
+    for it in defects:
+        quote = str(it.get("quote") or "").strip()
+        anchor = rd_rules.find_anchor(text, quote)
+        missing = quote.lower().startswith("отсутствует")
+        if anchor["found"] or missing:
+            confirmed += 1
+            it["recheck_verdict"] = "confirm"
+            checks.append({"code": it.get("code"), "quote": quote[:80],
+                           "verdict": "confirm",
+                           "reason": "цитата найдена в тексте" if anchor["found"]
+                           else "подтверждено отсутствие элемента"})
+        else:
+            rejected += 1
+            it["status"] = "ok"
+            it["recheck_verdict"] = "reject"
+            it["recheck_reason"] = "цитата не найдена в тексте"
+            checks.append({"code": it.get("code"), "quote": quote[:80],
+                           "verdict": "reject", "reason": "цитата не найдена в тексте"})
+    own = [it for it in items if isinstance(it, dict) and it.get("agent") == agent
+           and float(it.get("weight") or 0) > 0]
+    total_w = sum(float(it["weight"]) for it in own)
+    if total_w:
+        ok_w = sum(float(it["weight"]) for it in own if it.get("status") == "ok")
+        verdict["score"] = round(ok_w / total_w, 3)
+    has_critical = any(it.get("status") == "defect" and it.get("severity") == "critical"
+                       for it in items)
+    verdict["status"] = "fail" if has_critical else "pass"
+    meta["recheck"] = {"enabled": True, "mode": "anchor", "confirmed": confirmed,
+                       "rejected": rejected, "checks": checks}
+    return verdict
+
+
+def _checks_summary(agent_verdict: dict) -> list[dict]:
+    out = []
+    for it in agent_verdict.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        entry = {
+            "code": it.get("code"),
+            "status": it.get("status"),
+            "severity": it.get("severity"),
+            "message": it.get("message", ""),
+            "quote": it.get("quote", ""),
+        }
+        if it.get("rule"):
+            entry["rule"] = {k: (it["rule"].get(k)) for k in ("code", "clause", "severity", "scope")}
+        if it.get("anchor") and it["anchor"].get("found") is not None:
+            entry["anchor_line"] = it["anchor"].get("line")
+        if it.get("recheck_verdict"):
+            entry["recheck_verdict"] = it["recheck_verdict"]
+        out.append(entry)
+    return out
+
+
 def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
-                       on_stage=None, api_key: str | None = None) -> dict:
+                       on_stage=None, api_key: str | None = None, on_event=None) -> dict:
     truncated = truncate(report_text, int(config.get("max_tokens_budget", 8000)))
     cloud_cfg = cloud_config(config, api_key)
+    cache_cfg = config.get("cache") if isinstance(config.get("cache"), dict) else {}
+    use_cache = bool(cache_cfg.get("enabled", True))
+    cache = LLM_CACHE if use_cache else None
+    if use_cache:
+        # лимиты из config.yaml (осторожно: нечисловые значения игнорируются)
+        try:
+            if cache_cfg.get("max_entries") is not None:
+                LLM_CACHE.max_entries = max(1, int(cache_cfg["max_entries"]))
+            if cache_cfg.get("ttl_sec") is not None:
+                LLM_CACHE.ttl_sec = float(cache_cfg["ttl_sec"])
+        except (TypeError, ValueError):
+            pass
+    recheck_on = bool(config.get("recheck", False))
 
     errors: list[str] = []
+    fallback_agents: list[str] = []
+
+    _emit(on_event, "orchestrator",
+          message=("Текст усечён до бюджета токенов" if len(truncated) < len(report_text)
+                   else "Текст принят без усечения"),
+          chars=len(report_text), sent_chars=len(truncated),
+          provider=cloud_cfg.get("provider"), model=cloud_cfg.get("model"),
+          cache_enabled=use_cache, recheck=recheck_on)
 
     def call(name: str, pct_from: int, pct_to: int) -> dict:
+        label = _agent_label(name)
+        _emit(on_event, "agent_start", agent=name, label=label, mode="cloud", pct=pct_from)
         if on_stage:
-            on_stage(("Агент нормоконтроля (РД)" if name == "rd" else "Агент логики"), pct_from)
+            on_stage(label, pct_from)
+        t0 = time.perf_counter()
+        cache_hit = False
+        fallback = False
         try:
-            verdict = _cloud_agent(name, truncated, cloud_cfg)
+            verdict = _cloud_agent(name, truncated, cloud_cfg, cache=cache, use_cache=use_cache)
+            cache_hit = bool((verdict.get("meta") or {}).get("cache_hit"))
+            if cache_hit:
+                _emit(on_event, "cache_hit", agent=name, label=label,
+                      message="ответ взят из кэша")
         except Exception as exc:  # noqa: BLE001 — модель/сеть/ключ: оффлайн-фолбэк
             errors.append(f"{name}: {exc}")
+            fallback = True
+            fallback_agents.append(name)
+            _emit(on_event, "agent_error", agent=name, label=label,
+                  message=str(exc), fallback=True)
             verdict = (agent_rd if name == "rd" else agent_logic)(truncated, config)
             verdict.setdefault("meta", {})["fallback"] = True
+
+        if recheck_on:
+            _emit(on_event, "recheck_start", agent=name, label=label)
+            if fallback:
+                # модель недоступна — детерминированная проверка цитат-якорей
+                verdict = recheck_deterministic(name, verdict, truncated)
+                rc = (verdict.get("meta") or {}).get("recheck") or {}
+                _emit(on_event, "recheck_done", agent=name, label=label,
+                      confirmed=int(rc.get("confirmed", 0)),
+                      rejected=int(rc.get("rejected", 0)), mode="anchor")
+            else:
+                try:
+                    verdict = recheck_cloud_verdict(name, verdict, truncated, cloud_cfg,
+                                                    cache=cache, use_cache=use_cache)
+                    rc = (verdict.get("meta") or {}).get("recheck") or {}
+                    _emit(on_event, "recheck_done", agent=name, label=label,
+                          confirmed=int(rc.get("confirmed", 0)),
+                          rejected=int(rc.get("rejected", 0)), mode="model")
+                except Exception as exc:  # noqa: BLE001 — перепроверка не должна терять результат
+                    verdict.setdefault("meta", {})["recheck"] = {"enabled": True, "error": str(exc)}
+                    _emit(on_event, "agent_warning", agent=name, label=label,
+                          message=f"перепроверка не выполнена: {exc}")
+
+        for it in verdict.get("items") or []:
+            if isinstance(it, dict):
+                rd_rules.enrich_finding(it, report_text)
+
+        defects = [it for it in verdict.get("items") or [] if it.get("status") == "defect"]
+        duration_ms = int((time.perf_counter() - t0) * 1000)
+        _emit(on_event, "agent_done", agent=name, label=label,
+              status=verdict.get("status"), score=verdict.get("score"),
+              defects=len(defects), duration_ms=duration_ms,
+              cache_hit=cache_hit, fallback=fallback, pct=pct_to)
         if on_stage:
-            on_stage(("РД проверен" if name == "rd" else "Логика проверена"), pct_to)
+            on_stage(f"{label}: готово" if not fallback else f"{label}: офлайн-фолбэк", pct_to)
         return verdict
 
     rd = call("rd", 10, 40)
@@ -387,10 +710,12 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
         rd["status"], float(rd["score"]), logic["status"], float(logic["score"]),
         weights=config["weights"], threshold=config["threshold"],
     )
+    _emit(on_event, "aggregate", status=verdict["status"], total=verdict["total"],
+          rule="D4", threshold=config["threshold"])
 
     findings = [it for ag in (rd, logic) for it in ag.get("items", []) if it["status"] == "defect"]
     for name in ("rd", "logic"):
-        if any(e.startswith(f"{name}:") for e in errors):
+        if name in fallback_agents:
             findings.append({
                 "agent": name, "severity": "info", "code": "CLOUD_FALLBACK",
                 "message": "модель недоступна — применены оффлайн-эвристики",
@@ -420,37 +745,76 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
             "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
             "report": report_path,
             "cloud_errors": errors,
+            "fallback_agents": fallback_agents,
+            "cache_hits": sum(1 for ag in (rd, logic) if (ag.get("meta") or {}).get("cache_hit")),
+            "recheck_used": recheck_on,
+            "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
+            "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
         },
     }
 
 
 def orchestrate(report_text: str, config: dict, report_path: str = "",
-                on_stage=None, api_key: str | None = None) -> dict:
+                on_stage=None, api_key: str | None = None, on_event=None) -> dict:
     """Полный конвейер: усечение -> два агента -> агрегация D4 -> вердикт по схеме.
 
     provider=dry-run: детерминированные оффлайн-агенты (ключи не нужны).
-    provider=cloud_ai/gigachat/openai: агенты вызывают модель; при сбое модели —
-    оффлайн-фолбэк с замечанием CLOUD_FALLBACK (результат не теряется).
+    provider=cloudru/gigachat/openai/cloud_ai: агенты вызывают модель; при сбое
+    модели — оффлайн-фолбэк с замечанием CLOUD_FALLBACK (результат не теряется).
+    `on_stage(label, pct)` — прогресс; `on_event(dict)` — события для анимации.
     """
     provider = str(config.get("provider") or "dry-run").strip().lower()
     if provider in CLOUD_PROVIDERS:
-        return _orchestrate_cloud(report_text, config, report_path, on_stage, api_key)
+        return _orchestrate_cloud(report_text, config, report_path, on_stage, api_key, on_event)
 
     truncated = truncate(report_text, int(config.get("max_tokens_budget", 8000)))
+    cache_cfg = config.get("cache") if isinstance(config.get("cache"), dict) else {}
+    recheck_on = bool(config.get("recheck", False))
+    _emit(on_event, "orchestrator",
+          message=("Текст усечён до бюджета токенов" if len(truncated) < len(report_text)
+                   else "Текст принят без усечения (dry-run)"),
+          chars=len(report_text), sent_chars=len(truncated),
+          provider="dry-run", model="dry-run",
+          cache_enabled=bool(cache_cfg.get("enabled", True)), recheck=recheck_on)
 
-    if on_stage:
-        on_stage("Агент нормоконтроля (РД)", 10)
-    rd = run_agent(agent_rd, "rd", truncated, config)
-    if on_stage:
-        on_stage("Агент логики", 45)
-    logic = run_agent(agent_logic, "logic", truncated, config)
+    def call(name: str, fn, pct_from: int, pct_to: int) -> dict:
+        label = _agent_label(name)
+        _emit(on_event, "agent_start", agent=name, label=label, mode="dry-run", pct=pct_from)
+        if on_stage:
+            on_stage(label, pct_from)
+        t0 = time.perf_counter()
+        ag = run_agent(fn, name, truncated, config)
+        if recheck_on and not ag.get("unavailable"):
+            _emit(on_event, "recheck_start", agent=name, label=label)
+            ag = recheck_deterministic(name, ag, truncated)
+            rc = (ag.get("meta") or {}).get("recheck") or {}
+            _emit(on_event, "recheck_done", agent=name, label=label,
+                  confirmed=int(rc.get("confirmed", 0)),
+                  rejected=int(rc.get("rejected", 0)), mode="anchor")
+        for it in ag.get("items") or []:
+            if isinstance(it, dict):
+                rd_rules.enrich_finding(it, report_text)
+        defects = [it for it in ag.get("items") or [] if it.get("status") == "defect"]
+        duration_ms = int((time.perf_counter() - t0) * 1000)
+        _emit(on_event, "agent_done", agent=name, label=label,
+              status=ag.get("status"), score=ag.get("score"), defects=len(defects),
+              duration_ms=duration_ms, cache_hit=False, fallback=bool(ag.get("unavailable")),
+              pct=pct_to)
+        if on_stage:
+            on_stage(f"{label}: готово" if not ag.get("unavailable") else f"{label}: агент недоступен", pct_to)
+        return ag
+
+    rd = call("rd", agent_rd, 10, 40)
+    logic = call("logic", agent_logic, 45, 70)
+
     if on_stage:
         on_stage("Агрегация вердиктов (D4)", 80)
-
     verdict = aggregate_verdict(
         rd["status"], float(rd["score"]), logic["status"], float(logic["score"]),
         weights=config["weights"], threshold=config["threshold"],
     )
+    _emit(on_event, "aggregate", status=verdict["status"], total=verdict["total"],
+          rule="D4", threshold=config["threshold"])
 
     findings = [it for ag in (rd, logic) for it in ag.get("items", []) if it["status"] == "defect"]
     for ag in (rd, logic):
@@ -474,5 +838,10 @@ def orchestrate(report_text: str, config: dict, report_path: str = "",
             "threshold_used": config["threshold"],
             "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
             "report": report_path,
+            "fallback_agents": [],
+            "cache_hits": 0,
+            "recheck_used": recheck_on,
+            "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
+            "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
         },
     }

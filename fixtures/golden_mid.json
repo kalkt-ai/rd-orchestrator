@@ -14,7 +14,27 @@
       "weight": 0.15,
       "message": "заголовок с точкой в конце",
       "quote": "1.1 Обязательные элементы.",
-      "confidence": 0.5
+      "confidence": 0.5,
+      "rule": {
+        "code": "RD-16",
+        "clause": "5.1",
+        "requirement": "Точка в конце заголовков не ставится; перенос слов не допускается; два предложения — точка между ними",
+        "severity": "major",
+        "scope": "text"
+      },
+      "recommendation": "Уберите точку в конце заголовка: заголовок заканчивается без точки.",
+      "anchor": {
+        "found": true,
+        "kind": "quote",
+        "line": 13,
+        "column": 1,
+        "start": 306,
+        "end": 332,
+        "section": "1.1 Обязательные элементы",
+        "fragment": "1.1 Обязательные элементы.",
+        "partial": false
+      },
+      "verified": true
     },
     {
       "agent": "rd",
@@ -22,9 +42,29 @@
       "status": "defect",
       "severity": "major",
       "weight": 0.15,
-      "message": "нет расшифровки «где» после формулы",
-      "quote": "ОТЧЁТ",
-      "confidence": 0.5
+      "message": "после формулы нет расшифровки «где»",
+      "quote": "Lпр = Мпр Куд Кпр,       (2.1)",
+      "confidence": 0.5,
+      "rule": {
+        "code": "RD-27",
+        "clause": "5.4",
+        "requirement": "Расшифровка: с новой строки от слова «где» (без двоеточия после него); после формулы запятая; «;» между расшифровками, «.» в конце последней; единицы отделены запятой от символа величины",
+        "severity": "major",
+        "scope": "text"
+      },
+      "recommendation": "После формулы приведите расшифровку с новой строки со слова «где» (без двоеточия); единицы отделяйте запятой от символа величины.",
+      "anchor": {
+        "found": true,
+        "kind": "quote",
+        "line": 26,
+        "column": 1,
+        "start": 658,
+        "end": 688,
+        "section": "2.1 Расчётный пример",
+        "fragment": "Lпр = Мпр Куд Кпр,       (2.1)",
+        "partial": false
+      },
+      "verified": true
     },
     {
       "agent": "rd",
@@ -32,9 +72,29 @@
       "status": "defect",
       "severity": "major",
       "weight": 0.15,
-      "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+      "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
       "quote": "Мощность вентилятора в установке составляет 100кВт при температуре 40°С,",
-      "confidence": 0.5
+      "confidence": 0.5,
+      "rule": {
+        "code": "RD-30",
+        "clause": "5.6",
+        "requirement": "Пробел между числом и единицей («100 кВт» ок, «100кВт» дефект); знак над строкой (° ′ ″) — без пробела перед ним («20°» ок, «20 °» дефект)",
+        "severity": "major",
+        "scope": "text"
+      },
+      "recommendation": "Поставьте пробел между числом и единицей измерения: «100 кВт», «40 °С»; знак градуса — без пробела перед ним («20°»).",
+      "anchor": {
+        "found": true,
+        "kind": "quote",
+        "line": 28,
+        "column": 1,
+        "start": 690,
+        "end": 762,
+        "section": "2.1 Расчётный пример",
+        "fragment": "Мощность вентилятора в установке составляет 100кВт при температуре 40°С,",
+        "partial": false
+      },
+      "verified": true
     },
     {
       "agent": "logic",
@@ -44,7 +104,19 @@
       "weight": 0.25,
       "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
       "quote": "Таким образом, задачи выполнены, и результаты очевидно стабильны. Цель",
-      "confidence": 0.5
+      "confidence": 0.5,
+      "anchor": {
+        "found": true,
+        "kind": "quote",
+        "line": 33,
+        "column": 1,
+        "start": 806,
+        "end": 876,
+        "section": "Заключение",
+        "fragment": "Таким образом, задачи выполнены, и результаты очевидно стабильны. Цель",
+        "partial": false
+      },
+      "verified": true
     }
   ],
   "partial": false,
@@ -56,6 +128,127 @@
       "rd": 0.5,
       "logic": 0.5
     },
-    "report": "fixtures/report_mid.txt"
+    "report": "fixtures/report_mid.txt",
+    "fallback_agents": [],
+    "cache_hits": 0,
+    "recheck_used": false,
+    "checks": {
+      "rd": [
+        {
+          "code": "RD-08",
+          "status": "ok",
+          "severity": "critical",
+          "message": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте",
+          "quote": "",
+          "rule": {
+            "code": "RD-08",
+            "clause": "4",
+            "severity": "critical",
+            "scope": "text"
+          },
+          "anchor_line": null
+        },
+        {
+          "code": "RD-16",
+          "status": "defect",
+          "severity": "major",
+          "message": "заголовок с точкой в конце",
+          "quote": "1.1 Обязательные элементы.",
+          "rule": {
+            "code": "RD-16",
+            "clause": "5.1",
+            "severity": "major",
+            "scope": "text"
+          },
+          "anchor_line": 13
+        },
+        {
+          "code": "RD-20",
+          "status": "ok",
+          "severity": "major",
+          "message": "нумерация разделов арабскими цифрами присутствует",
+          "quote": "",
+          "rule": {
+            "code": "RD-20",
+            "clause": "5.2",
+            "severity": "major",
+            "scope": "text"
+          },
+          "anchor_line": null
+        },
+        {
+          "code": "RD-27",
+          "status": "defect",
+          "severity": "major",
+          "message": "после формулы нет расшифровки «где»",
+          "quote": "Lпр = Мпр Куд Кпр,       (2.1)",
+          "rule": {
+            "code": "RD-27",
+            "clause": "5.4",
+            "severity": "major",
+            "scope": "text"
+          },
+          "anchor_line": 26
+        },
+        {
+          "code": "RD-30",
+          "status": "defect",
+          "severity": "major",
+          "message": "нет пробела между числом и единицей (100 кВт, 40 °С, 50 %)",
+          "quote": "Мощность вентилятора в установке составляет 100кВт при температуре 40°С,",
+          "rule": {
+            "code": "RD-30",
+            "clause": "5.6",
+            "severity": "major",
+            "scope": "text"
+          },
+          "anchor_line": 28
+        }
+      ],
+      "logic": [
+        {
+          "code": "LOG-01",
+          "status": "ok",
+          "severity": "major",
+          "message": "цель работы сформулирована",
+          "quote": "",
+          "anchor_line": null
+        },
+        {
+          "code": "LOG-09",
+          "status": "ok",
+          "severity": "critical",
+          "message": "заключение присутствует и не пустое",
+          "quote": "",
+          "anchor_line": null
+        },
+        {
+          "code": "LOG-08",
+          "status": "ok",
+          "severity": "major",
+          "message": "нумерованные разделы есть (аргументация структурирована)",
+          "quote": "",
+          "anchor_line": null
+        },
+        {
+          "code": "LOG-04",
+          "status": "defect",
+          "severity": "major",
+          "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+          "quote": "Таким образом, задачи выполнены, и результаты очевидно стабильны. Цель",
+          "anchor_line": 33
+        }
+      ]
+    },
+    "agent_meta": {
+      "rd": {
+        "checklist_version": "v1.1",
+        "mode": "dry-run"
+      },
+      "logic": {
+        "criteria_version": "v1.0",
+        "mode": "dry-run"
+      }
+    }
   }
 }

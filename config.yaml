@@ -1,9 +1,9 @@
-# Конфигурация rd-orchestrator (v1.0).
-# Провайдер моделей: dry-run (оффлайн, без ключей) | cloud_ai | gigachat | openai.
+# Конфигурация rd-orchestrator (v1.1).
+# Провайдер моделей: dry-run (оффлайн, без ключей) | cloudru | gigachat | cloud_ai | openai.
 # Ключ API вводится в веб-форме или задаётся переменной CLOUD_AI_API_KEY;
 # в репозитории ключи не хранятся.
 
-provider: dry-run          # dry-run | gigachat | cloud_ai | openai
+provider: dry-run          # dry-run | cloudru | gigachat | cloud_ai | openai
 mode: dry-run
 
 cloud_ai:
@@ -17,6 +17,15 @@ cloud_ai:
 timeout_sec: 30            # таймаут на агента (dry-run)
 retries: 1                 # повторных попыток на агента (dry-run)
 max_tokens_budget: 8000    # бюджет текста отчёта (~4 симв./токен, усечение)
+
+# Кэш ответов модели (в памяти процесса, на диск не пишется)
+cache:
+  enabled: true            # повторный тот же текст+модель+ключ — из кэша
+  max_entries: 64          # сколько ответов хранить
+  ttl_sec: 3600            # время жизни записи, сек
+
+# Перепроверка замечаний моделью (второй проход: confirm/reject каждого замечания)
+recheck: false             # можно включить в GUI (галочка) или CLI --recheck
 
 # Правило агрегации D4
 threshold: 0.7             # >= порога и нет critical -> pass
