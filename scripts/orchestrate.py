@@ -1,13 +1,13 @@
 """Оркестратор (Этап 3): усечение текста, вызов агентов с таймаутом/ретраем,
 агрегация по D4 и частичный результат при отказе агента.
 
-v1.0 (dry-run): агенты — детерминированные проверяющие по text-пунктам
-`skills/checklist_rd.md` / `skills/criteria_logic.md` (layout-пункты в v1.0
-возвращаются not_applicable на стороне скилла; здесь их нет в наборе).
-Режим dry_run включается `config.dry_run.force_unavailable: [имена агентов]`
-для детерминированной эмуляции отказа (тесты Этапа 3). Настоящий дедлайн
-проверяется потоком + join(timeout) — механизм реальный, в dry-run агент
-мгновенный, таймаут срабатывает только при форсированном отказе.
+v1.0 (dry-run, Этап 6): агенты возвращают по пунктам (items с кодами чек-листа
+RD-xx / критериев LOG-xx, severity, цитатой ≤200 симв.) — это даёт калибровку:
+покрытие засеянных дефектов корпуса, FP/FN (см. scripts/gen_corpus.py,
+scripts/evaluate_corpus.py, docs/EVALUATION.md).
+
+Режим dry_run: `config.dry_run.force_unavailable: [имена]` — детерминированная
+эмуляция отказа агента (тесты Этапа 3). Дедлайн — поток + join(timeout).
 """
 
 from __future__ import annotations
@@ -42,8 +42,23 @@ _RE_HEADING = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\s+|Введение|Заключение|Список использованных источников|"
     r"Аннотация|Содержание|ПРИЛОЖЕНИЕ\s+[А-ЯЁ])"
 )
-_RE_ABBR_IN_HEADING = re.compile(r"\b(?:ГОСТ|РД|ТУ|СНиП|ПЗ|КР|КП|ВКР|ДР|ДП|МД)\b")
 _RE_UNIT_NOSPACE = re.compile(r"\d(?:[\u00a0 ])?[кМВт°%]{2,}|\d%")
+_RE_BASELESS = re.compile(r"\b(очевидно|конечно|безусловно|всем известно|само собой)\b", re.IGNORECASE)
+
+SEVERITY = {
+    # rd (checklist_rd.md v1.1): критично только отсутствие структуры (RD-08)
+    "struct": ("RD-08", "critical"), "dot_heading": ("RD-16", "major"),
+    "numbering": ("RD-20", "major"), "where_decode": ("RD-27", "major"),
+    "unit_space": ("RD-30", "major"),
+    # logic (criteria_logic.md v1.0): критично только пустое заключение (LOG-09);
+    # остальные — major (эвристики-прокси, не полноценная NLU-оценка)
+    "goal": ("LOG-01", "major"), "conclusion_nonempty": ("LOG-09", "critical"),
+    "numbered_sections": ("LOG-08", "major"), "no_baseless": ("LOG-04", "major"),
+}
+WEIGHTS_RD = {"struct": 0.40, "dot_heading": 0.15, "numbering": 0.15,
+              "where_decode": 0.15, "unit_space": 0.15}
+WEIGHTS_LOGIC = {"goal": 0.25, "conclusion_nonempty": 0.25,
+                 "numbered_sections": 0.25, "no_baseless": 0.25}
 
 
 def _lines(text: str) -> list[str]:
@@ -54,19 +69,20 @@ def _is_heading(line: str) -> bool:
     return bool(_RE_HEADING.match(line))
 
 
+def _quote(line: str) -> str:
+    return line.strip()[:200]
+
+
 def agent_rd(text: str, config: dict) -> dict:
-    """Проверяющий по РД: text-scope пункты checklist_rd.md v1.1 (таблица A–P,
-    только колонка text). score = вес ок-проверок / сумма весов применимых.
-    """
+    """Проверяющий по РД: text-scope пункты checklist_rd.md v1.1 (таблицы A–P,
+    колонка text). items несут коды RD-xx для калибровки (Этап 6)."""
     if "rd" in config.get("dry_run", {}).get("force_unavailable", []):
         raise AgentUnavailable("dry-run force: rd")
-    weights = {"struct": 0.40, "dot_heading": 0.15, "numbering": 0.15,
-               "where_decode": 0.15, "unit_space": 0.15}
+
     lines = _lines(text)
     struct_ok = any(re.search(r"\b(Введение|Заключение|Список использованных источников)\b", ln) for ln in lines)
     heading_lines = [ln for ln in lines if _is_heading(ln)]
-    # библиографические строки не заголовки (содержат « : » / « – ») — эвристика v1.0
-    heading_lines = [ln for ln in heading_lines if " : " not in ln and " – " not in ln]
+    heading_lines = [ln for ln in heading_lines if " : " not in ln and " – " not in ln]  # не библиография
     dot_ok = not any(ln.rstrip().endswith(".") for ln in heading_lines)
     numbering_ok = any(re.match(r"^\s*\d+\s+", ln) for ln in lines)
     where_ok = any(re.match(r"^\s*где\s", ln, re.IGNORECASE) for ln in lines)
@@ -74,49 +90,79 @@ def agent_rd(text: str, config: dict) -> dict:
 
     results = {"struct": struct_ok, "dot_heading": dot_ok, "numbering": numbering_ok,
                "where_decode": where_ok, "unit_space": unit_ok}
-    ok_weight = sum(w for k, w in weights.items() if results[k])
-    total_weight = sum(weights.values())
+    ok_weight = sum(w for k, w in WEIGHTS_RD.items() if results[k])
+    total_weight = sum(WEIGHTS_RD.values())
     score = round(ok_weight / total_weight, 3) if total_weight else 1.0
-    # critical из чек-листа: отсутствие обязательных структурных элементов (RD-08)
+    # статус fail только на critical (RD-08): балл ниже порога даёт не fail, а
+    # pass_with_remarks на уровне агрегации (D4) — так сохраняется трёхуровневый
+    # вердикт v1.0: pass / pass_with_remarks / fail.
     status = "fail" if not struct_ok else "pass"
 
-    return {"agent": "rd", "status": status, "score": score,
-            "items": [], "unavailable": False,
+    items = []
+    for key, ok in results.items():
+        code, severity = SEVERITY[key]
+        items.append({
+            "agent": "rd", "code": code, "status": "ok" if ok else "defect",
+            "severity": severity, "weight": WEIGHTS_RD[key],
+            "message": {
+                "struct": "обязательные структурные элементы (Введение/Заключение/Список источников) на месте"
+                            if ok else "отсутствует обязательный структурный элемент (Введение/Заключение/Список использованных источников)",
+                "dot_heading": "заголовки без точки в конце" if ok else "заголовок с точкой в конце",
+                "numbering": "нумерация разделов арабскими цифрами присутствует" if ok else "нет нумерованных разделов",
+                "where_decode": "расшифровка «где» после формулы есть" if ok else "нет расшифровки «где» после формулы",
+                "unit_space": "пробел между числом и единицей соблюдается" if ok else "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+            }[key],
+            "quote": "" if ok else _quote(next(ln for ln in (heading_lines if key == "dot_heading" else lines)
+                                              if (ln.rstrip().endswith(".") if key == "dot_heading"
+                                                  else (_RE_UNIT_NOSPACE.search(ln) if key == "unit_space" else False))) if key in ("dot_heading", "unit_space") else (lines[0] if lines else "")),
+            "confidence": 1.0 if ok else 0.5,
+        })
+    return {"agent": "rd", "status": status, "score": score, "items": items, "unavailable": False,
             "meta": {"checklist_version": "v1.1", "mode": "dry-run"}}
-
-
-_RE_BASELESS = re.compile(r"\b(очевидно|конечно|безусловно|всем известно|само собой)\b", re.IGNORECASE)
 
 
 def agent_logic(text: str, config: dict) -> dict:
     """Проверяющий по логике: text-scope подмножество criteria_logic.md v1.0
     (LOG: цель, непустое заключение, нумерованные разделы, отсутствие
-    утверждений без основания в заключении)."""
+    бездоказательных маркеров в заключении). items несут коды LOG-xx (Этап 6)."""
     if "logic" in config.get("dry_run", {}).get("force_unavailable", []):
         raise AgentUnavailable("dry-run force: logic")
-    weights = {"goal": 0.25, "conclusion_nonempty": 0.25,
-               "numbered_sections": 0.25, "no_baseless": 0.25}
+
     lines = _lines(text)
     text_low = text.lower()
     goal_ok = "цель" in text_low
     conclusion_idx = next((i for i, ln in enumerate(lines)
                            if re.match(r"^\s*Заключение\b", ln)), None)
     conclusion_ok = conclusion_idx is not None and any(
-        ln.strip() for ln in lines[conclusion_idx + 1:])  # есть текст после заголовка
-    numbered_ok = any(re.match(r"^\s*\d+\s+", ln) for ln in lines)
-    # baseless-маркеры ищем в самом заключении (последний блок до «Список...»/конца)
+        ln.strip() for ln in lines[conclusion_idx + 1:])
     conclusion_text = "\n".join(lines[conclusion_idx + 1:]) if conclusion_idx is not None else ""
+    numbered_ok = any(re.match(r"^\s*\d+\s+", ln) for ln in lines)
     no_baseless_ok = not _RE_BASELESS.search(conclusion_text)
 
     results = {"goal": goal_ok, "conclusion_nonempty": conclusion_ok,
                "numbered_sections": numbered_ok, "no_baseless": no_baseless_ok}
-    ok_weight = sum(w for k, w in weights.items() if results[k])
-    total_weight = sum(weights.values())
+    ok_weight = sum(w for k, w in WEIGHTS_LOGIC.items() if results[k])
+    total_weight = sum(WEIGHTS_LOGIC.values())
     score = round(ok_weight / total_weight, 3) if total_weight else 1.0
-    # critical из критериев: отсутствие заключения (LOG-09) -> fail
-    status = "fail" if not conclusion_ok else ("pass" if score >= 0.7 else "pass")
-    return {"agent": "logic", "status": status, "score": score,
-            "items": [], "unavailable": False,
+    status = "fail" if not conclusion_ok else "pass"
+
+    items = []
+    for key, ok in results.items():
+        code, severity = SEVERITY[key]
+        items.append({
+            "agent": "logic", "code": code, "status": "ok" if ok else "defect",
+            "severity": severity, "weight": WEIGHTS_LOGIC[key],
+            "message": {
+                "goal": "цель работы сформулирована" if ok else "цель работы не сформулирована",
+                "conclusion_nonempty": "заключение присутствует и не пустое" if ok else "заключение отсутствует или пустое",
+                "numbered_sections": "нумерованные разделы есть (аргументация структурирована)" if ok else "нет нумерованных разделов (аргументация не структурирована)",
+                "no_baseless": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)" if ok
+                               else "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+            }[key],
+            "quote": "" if ok else _quote(conclusion_text.splitlines()[0] if conclusion_text else lines[0] if lines else ""),
+            "confidence": 1.0 if ok else 0.5,
+        })
+    return {"agent": "logic", "status": status, "score": score, "items": items, "unavailable": False,
             "meta": {"criteria_version": "v1.0", "mode": "dry-run"}}
 
 
@@ -156,7 +202,6 @@ def run_agent(agent_fn, name: str, text: str, config: dict) -> dict:
             error = TimeoutError(f"agent {name}: deadline {timeout}s exceeded (attempt {attempt + 1})")
         if error is None:
             return result  # type: ignore[return-value]
-        # попытка провалилась — пробуем ещё (ретрай), последний отказ -> unavailable
         if attempt == attempts - 1:
             return {"agent": name, "status": "fail", "score": 0.0, "items": [],
                     "unavailable": True,
@@ -177,7 +222,7 @@ def orchestrate(report_text: str, config: dict, report_path: str = "") -> dict:
         weights=config["weights"], threshold=config["threshold"],
     )
 
-    findings = list(rd.get("items", [])) + list(logic.get("items", []))
+    findings = [it for ag in (rd, logic) for it in ag.get("items", []) if it["status"] == "defect"]
     for ag in (rd, logic):
         if ag.get("unavailable"):
             findings.append({"agent": ag["agent"], "severity": "info",

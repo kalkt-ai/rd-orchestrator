@@ -1,0 +1,748 @@
+[
+  {
+    "file": "corpus/report_01.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 1.0,
+      "logic": 1.0,
+      "total": 1.0
+    },
+    "findings": [],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_01.txt"
+    }
+  },
+  {
+    "file": "corpus/report_02.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 1.0,
+      "logic": 1.0,
+      "total": 1.0
+    },
+    "findings": [],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_02.txt"
+    }
+  },
+  {
+    "file": "corpus/report_03.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Содержание согласовано.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_03.txt"
+    }
+  },
+  {
+    "file": "corpus/report_04.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.7,
+      "logic": 1.0,
+      "total": 0.85
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Введение есть, заключения есть, списка нет.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_04.txt"
+    }
+  },
+  {
+    "file": "corpus/report_05.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "1.1 Обязательные элементы.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_05.txt"
+    }
+  },
+  {
+    "file": "corpus/report_06.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.75,
+      "total": 0.8
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-20",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет нумерованных разделов",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-08",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "нет нумерованных разделов (аргументация не структурирована)",
+        "quote": "Таким образом, цель достигнута.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_06.txt"
+    }
+  },
+  {
+    "file": "corpus/report_07.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_07.txt"
+    }
+  },
+  {
+    "file": "corpus/report_08.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-30",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "quote": "Мощность установки 100кВт при 40°С, режим 50%.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_08.txt"
+    }
+  },
+  {
+    "file": "corpus/report_09.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 1.0,
+      "logic": 1.0,
+      "total": 1.0
+    },
+    "findings": [],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_09.txt"
+    }
+  },
+  {
+    "file": "corpus/report_10.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Содержание согласовано.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_10.txt"
+    }
+  },
+  {
+    "file": "corpus/report_11.txt",
+    "status": "fail",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.5,
+      "total": 0.675
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Введение, разделы, список источников на месте.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-01",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "цель работы не сформулирована",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-09",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.25,
+        "message": "заключение отсутствует или пустое",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_11.txt"
+    }
+  },
+  {
+    "file": "corpus/report_12.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.75,
+      "total": 0.8
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Содержание без противоречий.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-04",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+        "quote": "Результаты очевидно стабильны, задача выполнена.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_12.txt"
+    }
+  },
+  {
+    "file": "corpus/report_13.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.75,
+      "total": 0.8
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-20",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет нумерованных разделов",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-08",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "нет нумерованных разделов (аргументация не структурирована)",
+        "quote": "Таким образом, цель достигнута.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_13.txt"
+    }
+  },
+  {
+    "file": "corpus/report_14.txt",
+    "status": "fail",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.5,
+      "total": 0.675
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-01",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "цель работы не сформулирована",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-09",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.25,
+        "message": "заключение отсутствует или пустое",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_14.txt"
+    }
+  },
+  {
+    "file": "corpus/report_15.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.7,
+      "logic": 1.0,
+      "total": 0.85
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "rd",
+        "code": "RD-30",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "quote": "Мощность 100кВт, режим 50%.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_15.txt"
+    }
+  },
+  {
+    "file": "corpus/report_16.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 1.0,
+      "total": 0.925
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-30",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "quote": "Длина 3 м, мощность 100 кВт, температура 40 °С.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_16.txt"
+    }
+  },
+  {
+    "file": "corpus/report_17.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.75,
+      "total": 0.8
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "Содержание завершено.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-04",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+        "quote": "Результаты, безусловно, стабильны.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_17.txt"
+    }
+  },
+  {
+    "file": "corpus/report_18.txt",
+    "status": "pass_with_remarks",
+    "scores": {
+      "rd": 0.55,
+      "logic": 0.75,
+      "total": 0.65
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-16",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "заголовок с точкой в конце",
+        "quote": "1.1 Элементы.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "rd",
+        "code": "RD-30",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+        "quote": "Мощность 100кВт.",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-04",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+        "quote": "Результаты очевидно стабильны.",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_18.txt"
+    }
+  },
+  {
+    "file": "corpus/report_19.txt",
+    "status": "fail",
+    "scores": {
+      "rd": 0.85,
+      "logic": 0.5,
+      "total": 0.675
+    },
+    "findings": [
+      {
+        "agent": "rd",
+        "code": "RD-27",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.15,
+        "message": "нет расшифровки «где» после формулы",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-01",
+        "status": "defect",
+        "severity": "major",
+        "weight": 0.25,
+        "message": "цель работы не сформулирована",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      },
+      {
+        "agent": "logic",
+        "code": "LOG-09",
+        "status": "defect",
+        "severity": "critical",
+        "weight": 0.25,
+        "message": "заключение отсутствует или пустое",
+        "quote": "ОТЧЁТ",
+        "confidence": 0.5
+      }
+    ],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_19.txt"
+    }
+  },
+  {
+    "file": "corpus/report_20.txt",
+    "status": "pass",
+    "scores": {
+      "rd": 1.0,
+      "logic": 1.0,
+      "total": 1.0
+    },
+    "findings": [],
+    "partial": false,
+    "meta": {
+      "version": "v1.0",
+      "mode": "dry-run",
+      "threshold_used": 0.7,
+      "weights_used": {
+        "rd": 0.5,
+        "logic": 0.5
+      },
+      "report": "fixtures/corpus/report_20.txt"
+    }
+  }
+]

@@ -1,0 +1,261 @@
+{
+  "generator": "scripts/gen_corpus.py v1.0",
+  "count": 20,
+  "detectable_codes": [
+    "LOG-01",
+    "LOG-04",
+    "LOG-08",
+    "LOG-09",
+    "RD-08",
+    "RD-16",
+    "RD-20",
+    "RD-27",
+    "RD-30"
+  ],
+  "blind_spot_codes": [
+    "LOG-05",
+    "RD-18"
+  ],
+  "reports": [
+    {
+      "file": "corpus/report_01.txt",
+      "name": "clean baseline",
+      "seeds": [],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_02.txt",
+      "name": "clean variant",
+      "seeds": [],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_03.txt",
+      "name": "no vvedenie",
+      "seeds": [
+        "RD-08"
+      ],
+      "blind_spots": [],
+      "critical_rd": true,
+      "critical_logic": false,
+      "expected_rd_status": "fail",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_04.txt",
+      "name": "no spisok",
+      "seeds": [
+        "RD-08"
+      ],
+      "blind_spots": [],
+      "critical_rd": true,
+      "critical_logic": false,
+      "expected_rd_status": "fail",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_05.txt",
+      "name": "dot in heading",
+      "seeds": [
+        "RD-16"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_06.txt",
+      "name": "no numbering",
+      "seeds": [
+        "RD-20"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_07.txt",
+      "name": "no where-decode",
+      "seeds": [
+        "RD-27"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_08.txt",
+      "name": "unit no-space",
+      "seeds": [
+        "RD-30"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_09.txt",
+      "name": "heading abbr (blind)",
+      "seeds": [
+        "RD-18"
+      ],
+      "blind_spots": [
+        "RD-18"
+      ],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_10.txt",
+      "name": "no goal word",
+      "seeds": [
+        "LOG-01"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_11.txt",
+      "name": "empty conclusion",
+      "seeds": [
+        "LOG-09"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": true,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "fail"
+    },
+    {
+      "file": "corpus/report_12.txt",
+      "name": "baseless marker",
+      "seeds": [
+        "LOG-04"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_13.txt",
+      "name": "logic: no numbered sections",
+      "seeds": [
+        "LOG-08"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_14.txt",
+      "name": "both criticals",
+      "seeds": [
+        "LOG-09",
+        "RD-08"
+      ],
+      "blind_spots": [],
+      "critical_rd": true,
+      "critical_logic": true,
+      "expected_rd_status": "fail",
+      "expected_logic_status": "fail"
+    },
+    {
+      "file": "corpus/report_15.txt",
+      "name": "rd critical plus unit",
+      "seeds": [
+        "RD-08",
+        "RD-30"
+      ],
+      "blind_spots": [],
+      "critical_rd": true,
+      "critical_logic": false,
+      "expected_rd_status": "fail",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_16.txt",
+      "name": "clean with units",
+      "seeds": [],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_17.txt",
+      "name": "logic: no goal and baseless",
+      "seeds": [
+        "LOG-01",
+        "LOG-04"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_18.txt",
+      "name": "rd three majors",
+      "seeds": [
+        "RD-16",
+        "RD-27",
+        "RD-30"
+      ],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    },
+    {
+      "file": "corpus/report_19.txt",
+      "name": "both criticals v2",
+      "seeds": [
+        "LOG-09",
+        "RD-08"
+      ],
+      "blind_spots": [],
+      "critical_rd": true,
+      "critical_logic": true,
+      "expected_rd_status": "fail",
+      "expected_logic_status": "fail"
+    },
+    {
+      "file": "corpus/report_20.txt",
+      "name": "clean long (truncation)",
+      "seeds": [],
+      "blind_spots": [],
+      "critical_rd": false,
+      "critical_logic": false,
+      "expected_rd_status": "pass",
+      "expected_logic_status": "pass"
+    }
+  ]
+}

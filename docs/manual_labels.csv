@@ -1,0 +1,21 @@
+file,seeded_codes,critical_rd,critical_logic,expected_rd_status,expected_logic_status
+report_01.txt,,0,0,pass,pass
+report_02.txt,,0,0,pass,pass
+report_03.txt,RD-08,1,0,fail,pass
+report_04.txt,RD-08,1,0,fail,pass
+report_05.txt,RD-16,0,0,pass,pass
+report_06.txt,RD-20,0,0,pass,pass
+report_07.txt,RD-27,0,0,pass,pass
+report_08.txt,RD-30,0,0,pass,pass
+report_09.txt,RD-18,0,0,pass,pass
+report_10.txt,LOG-01,0,0,pass,pass
+report_11.txt,LOG-09,0,1,pass,fail
+report_12.txt,LOG-04,0,0,pass,pass
+report_13.txt,LOG-08,0,0,pass,pass
+report_14.txt,LOG-09 RD-08,1,1,fail,fail
+report_15.txt,RD-08 RD-30,1,0,fail,pass
+report_16.txt,,0,0,pass,pass
+report_17.txt,LOG-01 LOG-04,0,0,pass,pass
+report_18.txt,RD-16 RD-27 RD-30,0,0,pass,pass
+report_19.txt,LOG-09 RD-08,1,1,fail,fail
+report_20.txt,,0,0,pass,pass

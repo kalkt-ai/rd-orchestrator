@@ -5,7 +5,58 @@
     "logic": 0.5,
     "total": 0.4
   },
-  "findings": [],
+  "findings": [
+    {
+      "agent": "rd",
+      "code": "RD-08",
+      "status": "defect",
+      "severity": "critical",
+      "weight": 0.4,
+      "message": "отсутствует обязательный структурный элемент (Введение/Заключение/Список использованных источников)",
+      "quote": "ОТЧЁТ",
+      "confidence": 0.5
+    },
+    {
+      "agent": "rd",
+      "code": "RD-27",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.15,
+      "message": "нет расшифровки «где» после формулы",
+      "quote": "ОТЧЁТ",
+      "confidence": 0.5
+    },
+    {
+      "agent": "rd",
+      "code": "RD-30",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.15,
+      "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+      "quote": "Пояснения к символам не приведены. Мощность установки 100кВт.",
+      "confidence": 0.5
+    },
+    {
+      "agent": "logic",
+      "code": "LOG-01",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.25,
+      "message": "цель работы не сформулирована",
+      "quote": "ОТЧЁТ",
+      "confidence": 0.5
+    },
+    {
+      "agent": "logic",
+      "code": "LOG-09",
+      "status": "defect",
+      "severity": "critical",
+      "weight": 0.25,
+      "message": "заключение отсутствует или пустое",
+      "quote": "ОТЧЁТ",
+      "confidence": 0.5
+    }
+  ],
   "partial": false,
   "meta": {
     "version": "v1.0",

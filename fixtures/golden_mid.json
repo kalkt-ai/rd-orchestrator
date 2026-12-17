@@ -5,7 +5,48 @@
     "logic": 0.75,
     "total": 0.65
   },
-  "findings": [],
+  "findings": [
+    {
+      "agent": "rd",
+      "code": "RD-16",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.15,
+      "message": "заголовок с точкой в конце",
+      "quote": "1.1 Обязательные элементы.",
+      "confidence": 0.5
+    },
+    {
+      "agent": "rd",
+      "code": "RD-27",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.15,
+      "message": "нет расшифровки «где» после формулы",
+      "quote": "ОТЧЁТ",
+      "confidence": 0.5
+    },
+    {
+      "agent": "rd",
+      "code": "RD-30",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.15,
+      "message": "нет пробела между числом и единицей (100кВт, 40°С, 50%)",
+      "quote": "Мощность вентилятора в установке составляет 100кВт при температуре 40°С,",
+      "confidence": 0.5
+    },
+    {
+      "agent": "logic",
+      "code": "LOG-04",
+      "status": "defect",
+      "severity": "major",
+      "weight": 0.25,
+      "message": "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+      "quote": "Таким образом, задачи выполнены, и результаты очевидно стабильны. Цель",
+      "confidence": 0.5
+    }
+  ],
   "partial": false,
   "meta": {
     "version": "v1.0",
