@@ -168,23 +168,48 @@ class _FakeRequests:
 
 
 def test_prepare_auth_key_accepts_base64_pair_and_whitespace():
-    from providers import prepare_auth_key
+    from providers import key_profile, prepare_auth_key
     pair = "6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98e:secret-xyz"
     assert prepare_auth_key(GIGA_KEY) == GIGA_KEY
-    assert GIGA_KEY in prepare_auth_key(pair)
     assert prepare_auth_key(pair) == GIGA_KEY
     assert prepare_auth_key("  " + GIGA_KEY[:20] + "\n" + GIGA_KEY[20:] + "  ") == GIGA_KEY
+    assert prepare_auth_key("Basic " + GIGA_KEY) == GIGA_KEY
     assert prepare_auth_key("6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98e secret-xyz") == GIGA_KEY
     assert prepare_auth_key("6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98esecret-xyz") == GIGA_KEY
+    assert key_profile(GIGA_KEY)["shape"] == "base64_pair"
+    assert key_profile(pair)["shape"] == "pair"
+    assert key_profile("6f0b1291-c7f3-43c6-bb2e-9f3efb2dc98esecret-xyz")["shape"] == "pair_glued"
 
 
-def test_prepare_auth_key_rejects_garbage_with_hint():
-    from providers import prepare_auth_key
-    for bad in ("", "   ", "abc", "not-a-key", "12345678-1234-1234-1234-123456789012"):
-        with pytest.raises(ValueError) as ei:
-            prepare_auth_key(bad)
-        msg = str(ei.value)
-        assert "ключ" in msg.lower()
+def test_key_profile_and_candidates_for_nonstandard_keys():
+    from providers import auth_key_candidates, key_profile, prepare_auth_key
+    with pytest.raises(ValueError):
+        prepare_auth_key("   ")
+    uuid = "12345678-1234-1234-1234-123456789012"
+    prof = key_profile(uuid)
+    assert prof["shape"] == "uuid_only" and "Client ID" in prof["summary"]
+    cands = auth_key_candidates(uuid)
+    assert len(cands) == 2 and cands[0]["key"] == uuid
+    prof_plain = key_profile("!!!not-a-key!!!")
+    assert prof_plain["shape"] == "plain" and "длина" in prof_plain["summary"]
+    cands_plain = auth_key_candidates("!!!not-a-key!!!")
+    assert len(cands_plain) == 2  # как есть + Base64
+    assert "длина" in prof_plain["summary"]  # секрет не раскрывается
+
+
+def test_gigachat_oauth_unknown_key_format_tries_candidates_and_explains(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    monkeypatch.delenv("GIGACHAT_SCOPE", raising=False)
+    resp = lambda: _Resp(400, {"code": 4, "message": "Can't decode 'Authorization' header"})  # noqa: E731
+    fake = _FakeRequests([resp() for _ in range(6)])
+    monkeypatch.setattr(providers, "requests", fake)
+    with pytest.raises(RuntimeError) as ei:
+        providers._gigachat_token("!!!not-a-key!!!")
+    msg = str(ei.value)
+    assert "HTTP 400" in msg and "decode" in msg.lower()
+    assert "формат ключа" in msg and "обычная строка" in msg
+    assert len(fake.calls) == 6  # 2 варианта ключа × 3 scope
 
 
 def test_gigachat_oauth_400_reports_api_reason_and_tries_scopes(monkeypatch):

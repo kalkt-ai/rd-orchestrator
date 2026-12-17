@@ -113,39 +113,99 @@ _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 _token_cache: Dict[str, Dict[str, Any]] = {}
 
 
-def _is_base64_with_colon(value: str) -> bool:
+def _clean_key(raw: str) -> str:
+    """Убрать пробелы/переносы/кавычки и возможные метки вида «Basic …»."""
+    s = (raw or "").replace("\u200b", "").replace("\ufeff", "").strip()
+    s = re.sub(r"^(?:authorization\s*key|authorization|basic)\s*:\s*", "", s, flags=re.I)
+    s = re.sub(r"^(?:authorization\s*key|authorization|basic)\s+", "", s, flags=re.I)
+    s = "".join(s.split()).strip("\"'`")
+    return s
+
+
+def _b64decode_strict(value: str):
+    """Декодировать Base64 (обычный или URL-safe) строго; None при ошибке."""
+    v = value.replace("-", "+").replace("_", "/")
     try:
-        raw = base64.b64decode(value + "=" * (-len(value) % 4), validate=True)
+        return base64.b64decode(v + "=" * (-len(v) % 4), validate=True)
     except Exception:
-        return False
-    return b":" in raw
+        return None
+
+
+def _is_uuid(value: str) -> bool:
+    return bool(_UUID_RE.match(value or ""))
+
+
+def key_profile(raw: str) -> Dict[str, str]:
+    """Краткое описание формы ключа (без раскрытия секрета) — для диагностики."""
+    key = _clean_key(raw)
+    if not key:
+        return {"shape": "empty", "summary": "ключ пуст"}
+    length = len(key)
+    if ":" in key:
+        left = key.split(":", 1)[0]
+        kind = "UUID:секрет" if _is_uuid(left) else "строка:секрет"
+        return {"shape": "pair", "summary": f"пара {kind} (client_id:client_secret), длина {length}"}
+    if _is_uuid(key[:36]) and len(key) > 36:
+        return {"shape": "pair_glued",
+                "summary": f"client_id (UUID) + секрет без разделителя, длина {length}"}
+    if _is_uuid(key):
+        return {"shape": "uuid_only", "summary": f"только Client ID (UUID), длина {length} — нет client_secret"}
+    dec = _b64decode_strict(key)
+    if dec is not None:
+        try:
+            text = dec.decode("utf-8")
+        except UnicodeDecodeError:
+            text = ""
+        if ":" in text and _is_uuid(text.split(":", 1)[0]):
+            return {"shape": "base64_pair", "summary": f"Base64(client_id:client_secret), длина {length}"}
+        if ":" in text:
+            return {"shape": "base64_pair", "summary": f"Base64(строка:секрет), длина {length}"}
+        return {"shape": "base64", "summary": f"Base64-строка без client_id:client_secret внутри, длина {length}"}
+    if re.fullmatch(r"[0-9a-fA-F]+", key):
+        return {"shape": "hex", "summary": f"hex-строка, длина {length} (не Base64)"}
+    return {"shape": "plain", "summary": f"обычная строка, длина {length} (не Base64 и не client_id:client_secret)"}
+
+
+def auth_key_candidates(raw: str) -> List[Dict[str, str]]:
+    """Варианты заголовка Authorization key (для Basic) в порядке приоритета.
+
+    Сервер GigaChat ждёт Base64(client_id:client_secret), но ключ из кабинета
+    копируют по-разному: готовый Base64, пару «id:secret» или «id secret»,
+    иногда с меткой «Basic …». Пробуем подряд, пока OAuth не примет.
+    """
+    key = _clean_key(raw)
+    if not key:
+        return []
+    out: List[Dict[str, str]] = []
+    seen: set[str] = set()
+
+    def add(label: str, value: str) -> None:
+        if value and value not in seen:
+            seen.add(value)
+            out.append({"label": label, "key": value})
+
+    is_uuid_glued = _is_uuid(key[:36]) and len(key) > 36
+    is_uuid_only = _is_uuid(key)
+    dec = None if (is_uuid_glued or is_uuid_only) else _b64decode_strict(key)
+    if ":" in key:
+        add("client_id:client_secret", base64.b64encode(key.encode("utf-8")).decode("ascii"))
+    if is_uuid_glued:
+        pair = f"{key[:36]}:{key[36:]}"
+        add("client_id + secret без разделителя", base64.b64encode(pair.encode("utf-8")).decode("ascii"))
+    if dec is not None:
+        add("готовый Base64", key)
+    add("как есть", key)
+    if dec is None and ":" not in key and not is_uuid_glued:
+        add("Base64(строка как есть)", base64.b64encode(key.encode("utf-8")).decode("ascii"))
+    return out
 
 
 def prepare_auth_key(raw: str) -> str:
-    """Привести ключ GigaChat к Base64(client_id:client_secret).
-
-    Принимает готовый Authorization key (Base64), пару «client_id:client_secret»
-    или «client_id client_secret» (как копируют из личного кабинета). Пробелы,
-    переводы строк и кавычки отбрасываются. На выходе — строка для Basic-заголовка.
-    """
-    key = "".join((raw or "").replace("\u200b", "").replace("\ufeff", "").split())
-    key = key.strip("\"'")
-    if not key:
+    """Основной кандидат ключа для Basic-заголовка (для обратной совместимости)."""
+    cands = auth_key_candidates(raw)
+    if not cands:
         raise ValueError("ключ API не указан")
-    if ":" in key:
-        return base64.b64encode(key.encode("utf-8")).decode("ascii")
-    if _is_base64_with_colon(key):
-        return key
-    m = _UUID_RE.match(key[:36])
-    if m and len(key) > 36:
-        pair = f"{m.group(0)}:{key[36:]}"
-        return base64.b64encode(pair.encode("utf-8")).decode("ascii")
-    raise ValueError(
-        "ключ не похож на ключ авторизации GigaChat: нужна строка Base64 "
-        "(client_id:client_secret) из личного кабинета GigaChat API или пара "
-        "client_id:client_secret. Проверьте, что вставлен именно «Ключ авторизации», "
-        "а не Client ID / Client Secret по отдельности"
-    )
+    return cands[0]["key"]
 
 
 def _response_detail(resp) -> str:
@@ -164,8 +224,15 @@ def _response_detail(resp) -> str:
     return text[:300]
 
 
-def _oauth_hint(status: int, detail: str) -> str:
+def _oauth_hint(status: int, detail: str, profile: Dict[str, str] | None = None) -> str:
     low = detail.lower()
+    shape = (profile or {}).get("shape", "")
+    if shape == "uuid_only":
+        return ("вставлен только Client ID без Client Secret: скопируйте в личном кабинете "
+                "GigaChat API готовый «Ключ авторизации» (Base64 от client_id:client_secret)")
+    if shape == "base64" and "decode" in low:
+        return ("ключ декодируется из Base64, но внутри нет пары client_id:client_secret — "
+                "это не ключ авторизации GigaChat API")
     if "decode" in low and "authorization" in low:
         return ("ключ не распознан сервером: нужен ключ авторизации Base64 "
                 "(client_id:client_secret) из личного кабинета GigaChat API")
@@ -182,51 +249,65 @@ def _gigachat_token(auth_key: str, timeout: float = 30,
     if requests is None:  # pragma: no cover
         raise RuntimeError("requests не установлен; pip install requests")
 
-    key = prepare_auth_key(auth_key)
-    fp = hashlib.sha256(key.encode("ascii")).hexdigest()[:16]
+    cands = auth_key_candidates(auth_key)
+    if not cands:
+        raise RuntimeError("не указан ключ API GigaChat (введите ключ в настройках или задайте CLOUD_AI_API_KEY)")
     now = time.time()
-    cached = _token_cache.get(fp)
-    if cached and not force_refresh and cached["expires_at"] > now + 60:
-        return cached["token"], cached["scope"]
+    for cand in cands:
+        fp = hashlib.sha256(cand["key"].encode("ascii", "ignore")).hexdigest()[:16]
+        cached = _token_cache.get(fp)
+        if cached and not force_refresh and cached["expires_at"] > now + 60:
+            return cached["token"], cached["scope"]
 
     preferred = (os.getenv("GIGACHAT_SCOPE") or "GIGACHAT_API_PERS").strip()
     scopes = [preferred] + [s for s in GIGACHAT_SCOPES if s != preferred]
     last_status, last_detail = 0, ""
-    for scope in scopes:
-        headers = {
-            "Authorization": f"Basic {key}",
-            "RqUID": str(uuid.uuid4()),
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json",
-        }
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # самоподписанный корневой сертификат Минцифры
-            try:
-                resp = requests.post(GIGACHAT_OAUTH, headers=headers,
-                                     data={"scope": scope}, timeout=timeout, verify=False)
-            except Exception as exc:  # noqa: BLE001 — сеть/DNS/TLS
-                raise RuntimeError(f"GigaChat OAuth: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})") from exc
-        if resp.status_code == 200:
-            data = resp.json()
-            token = data.get("access_token")
-            if not token:
-                raise RuntimeError("GigaChat OAuth: в ответе нет access_token")
-            raw_exp = data.get("expires_at")
-            try:
-                exp = float(raw_exp)
-                if exp > 1e11:  # миллисекунды
-                    exp /= 1000.0
-            except (TypeError, ValueError):
-                exp = now + 1500
-            _token_cache[fp] = {"token": token, "expires_at": exp, "scope": scope}
-            return token, scope
-        last_status, last_detail = resp.status_code, _response_detail(resp)
-        if resp.status_code not in (400, 401, 403):
+
+    for cand in cands:
+        key = cand["key"]
+        fp = hashlib.sha256(key.encode("ascii", "ignore")).hexdigest()[:16]
+        for scope in scopes:
+            headers = {
+                "Authorization": f"Basic {key}",
+                "RqUID": str(uuid.uuid4()),
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json",
+            }
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # самоподписанный корневой сертификат Минцифры
+                try:
+                    resp = requests.post(GIGACHAT_OAUTH, headers=headers,
+                                         data={"scope": scope}, timeout=timeout, verify=False)
+                except Exception as exc:  # noqa: BLE001 — сеть/DNS/TLS
+                    raise RuntimeError(
+                        f"GigaChat OAuth: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})"
+                    ) from exc
+            if resp.status_code == 200:
+                data = resp.json()
+                token = data.get("access_token")
+                if not token:
+                    raise RuntimeError("GigaChat OAuth: в ответе нет access_token")
+                raw_exp = data.get("expires_at")
+                try:
+                    exp = float(raw_exp)
+                    if exp > 1e11:  # миллисекунды
+                        exp /= 1000.0
+                except (TypeError, ValueError):
+                    exp = now + 1500
+                _token_cache[fp] = {"token": token, "expires_at": exp, "scope": scope}
+                return token, scope
+            last_status, last_detail = resp.status_code, _response_detail(resp)
+            if resp.status_code not in (400, 401, 403):
+                break
+        if last_status not in (400, 401, 403):
             break
 
-    hint = _oauth_hint(last_status, last_detail)
+    profile = key_profile(auth_key)
+    hint = _oauth_hint(last_status, last_detail, profile)
     detail = f" — {last_detail}" if last_detail else ""
-    raise RuntimeError(f"GigaChat OAuth: HTTP {last_status}{detail} ({hint})")
+    raise RuntimeError(
+        f"GigaChat OAuth: HTTP {last_status}{detail} ({hint}); формат ключа: {profile['summary']}"
+    )
 
 
 def _normalize_gigachat_model(model: str) -> str:
