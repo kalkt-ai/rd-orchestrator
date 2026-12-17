@@ -7,7 +7,7 @@
 
 Статус: **v1.0 готова** (17.12): ядро + фикстуры + калибровка + веб-интерфейс
 с загрузкой PDF/DOCX/TXT, реальным провайдером (GigaChat/Cloud AI), очередью
-задач, прогрессом и выгрузкой отчёта. Тесты: **62 passed** без ключей и сети.
+задач, прогрессом и выгрузкой отчёта. Тесты: **69 passed** без ключей и сети.
 
 ## Как это работает
 
@@ -67,7 +67,7 @@ python scripts/run.py --help
 ## Тестирование (одна команда, чистая checkout-копия)
 
 ```bash
-bash scripts/test.sh        # или: python -m pytest tests/ -q   → 62 passed
+bash scripts/test.sh        # или: python -m pytest tests/ -q   → 69 passed
 ```
 
 Покрытие: правило D4 (все комбинации, граница 0.7, веса), оркестратор
@@ -101,33 +101,52 @@ config.yaml   провайдер, порог, веса, таймауты, бюд
 .env.example  шаблон окружения без секретов
 ```
 
-## Подключение GigaChat (Cloud AI)
+## Подключение моделей: Cloud.ru Foundation Models · GigaChat · OpenAI
 
-1. В личном кабинете GigaChat API (developers.sber.ru) создайте проект и нажмите
-   **«Получить ключ авторизации»** — это строка **Base64** (внутри
-   `client_id:client_secret`). Именно её нужно вставлять в поле «Ключ API».
-   Можно вставить и саму пару `client_id:client_secret` (или `client_id client_secret`,
-   или с меткой `Basic …`) — сервер сам приведёт ключ к Base64 и переберёт scope.
-   Если ключ не подходит, «Проверить ключ» покажет ответ API и формат ключа
-   (длина, Base64/пара/UUID/обычная строка) без раскрытия секрета.
-2. В веб-интерфейсе выберите провайдера **GigaChat**, при желании модель
-   (`GigaChat`, `GigaChat-Pro`, `GigaChat-Max`), вставьте ключ и нажмите
-   **«Проверить ключ»** — появится «✓ ключ принят, токен получен (scope …)»
-   либо понятная причина ошибки. Затем «Проверить работу».
-3. Либо задайте ключ в `.env` (см. `.env.example`):
-   ```
-   CLOUD_AI_API_KEY=<ключ авторизации>
-   CLOUD_AI_MODEL=GigaChat
-   GIGACHAT_SCOPE=GIGACHAT_API_PERS   # для юрлиц: GIGACHAT_API_CORP / GIGACHAT_API_B2B
-   ```
-4. Проверка из CLI: `python scripts/run.py --report fixtures/report_good.txt --provider gigachat --api-key <ключ>`.
+В форме настроек три облачных провайдера + оффлайн `dry-run`. Ключ вставляется
+в поле «Ключ API», нажимается **«Проверить ключ»**, затем «Проверить работу».
+Ключ уходит только локальному серверу и на диск не пишется.
 
-Как это устроено: OAuth — `POST https://ngw.devices.sberbank.ru:9443/api/v2/oauth` (scope подбирается автоматически:
-PERS → CORP → B2B), чат — `POST https://api.giga.chat/v1/chat/completions`
-(новый адрес GigaChat; старый `gigachat.devices.sberbank.ru` остаётся запасным).
-Токен кэшируется по ключу, при 401 обновляется один раз. Если модель/ключ/сеть
-недоступны, агент откатывается на оффлайн-эвристики (`CLOUD_FALLBACK`), а в
-интерфейсе показывается точная причина (HTTP-код и сообщение API).
+### Cloud.ru Foundation Models (рекомендуется; модели GigaChat и др.)
+
+- Ключ: **API-ключ Cloud.ru** (Key Secret вида `base64.hex`) из личного кабинета
+  cloud.ru → AI Factory → Foundation Models → API-ключи (тип «Сервисный»).
+- В форме выберите **Cloud.ru (Foundation Models)**. Если оставить выбранным
+  GigaChat, система сама распознает ключ формата `base64.hex` и переключится на
+  Cloud.ru.
+- API: `https://foundation-models.api.cloud.ru/v1/chat/completions`
+  (OpenAI-совместимый, заголовок `Authorization: Bearer <ключ>`).
+- Модели по умолчанию: `GigaChat/GigaChat-4-708B-A41` (бесплатная Preview),
+  также доступны `GigaChat/GigaChat-4-37B-A3`, `GigaChat/GigaChat-3-Pro`,
+  `ai-sage/GigaChat3.5-432B-A28B`, `deepseek-ai/DeepSeek-V4.1-Flash-1214`,
+  `openai/gpt-oss-120b`, `qwen/qwen3.8-flash` и др. — полный список в выпадающем
+  списке моделей или `GET /v1/models`.
+- В `.env`: `CLOUD_AI_PROVIDER=cloudru`, `CLOUD_AI_API_KEY=<ключ>`,
+  `CLOUD_AI_MODEL=GigaChat/GigaChat-4-708B-A41` (см. `.env.example`).
+- CLI: `python scripts/run.py --report work.pdf --provider cloudru --api-key <ключ> --pdf out.pdf`.
+
+### GigaChat API (OAuth, developers.sber.ru)
+
+- Ключ: **«Ключ авторизации»** (строка Base64 от `client_id:client_secret`) из
+  проекта GigaChat API; можно вставить и пару `client_id:client_secret` или
+  `client_id secret`.
+- OAuth: `POST https://ngw.devices.sberbank.ru:9443/api/v2/oauth`
+  (scope подбирается автоматически: PERS → CORP → B2B; можно задать
+  `GIGACHAT_SCOPE`), чат: `https://api.giga.chat/v1/chat/completions`
+  (старый `gigachat.devices.sberbank.ru` — запасной до 24.12.2026).
+- Модели: `GigaChat`, `GigaChat-Pro`, `GigaChat-Max`.
+
+### OpenAI-совместимый API
+
+- Провайдер **OpenAI-совместимый API**: ключ в форме, `base_url` — в
+  `config.yaml` (`cloud_ai.base_url`), модели `gpt-4o`, `gpt-4o-mini` и т.п.
+
+### Если модель недоступна
+
+Агент откатывается на оффлайн-эвристики: проверка не падает, в результате
+появляется замечание `CLOUD_FALLBACK`, а в интерфейсе и `meta.cloud_errors` —
+точная причина (HTTP-код, сообщение API, подсказка). Токены GigaChat
+кэшируются по ключу и обновляются при 401.
 
 ## Безопасность
 

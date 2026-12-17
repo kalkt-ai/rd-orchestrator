@@ -87,7 +87,12 @@
 ## D9 — Подключение реального провайдера моделей (17.12, реализовано)
 
 - Провайдер выбирается в веб-интерфейсе или `config.yaml`:
-  `dry-run` | `gigachat` (Cloud AI, Сбер) | `openai` (OpenAI-совместимый API).
+  `dry-run` | `cloudru` (Cloud.ru Foundation Models, OpenAI-совместимый API,
+  `https://foundation-models.api.cloud.ru/v1`, ключ вида `base64.hex`, модели
+  `GigaChat/GigaChat-4-708B-A41` и др.) | `gigachat` (OAuth Cloud AI, Сбер) |
+  `openai` (OpenAI-совместимый API). Ключ Cloud.ru распознаётся автоматически,
+  даже если в форме выбран GigaChat. Кнопка «Проверить ключ» проверяет ключ без
+  запуска проверки (Cloud.ru — `GET /v1/models`, GigaChat — OAuth).
 - Ключ API вводится в форме настроек (только локальный сервер, в память задачи,
   на диск не пишется) либо задаётся переменной `CLOUD_AI_API_KEY` в `.env`.
   В репозитории ключей нет; `.env` в `.gitignore`.

@@ -31,7 +31,7 @@ import yaml
 from extract_text import extract_text
 from jobs import JobQueue
 from orchestrate import orchestrate
-from providers import check_key, models_for, provider_choices
+from providers import CLOUDRU_BASE_URL, check_key, looks_like_cloudru_key, models_for, provider_choices
 from report_pdf import build_pdf, report_html, report_json
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -276,14 +276,31 @@ th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05
     el('key').disabled = (id === 'dry-run');
     el('testKey').disabled = (id === 'dry-run');
     el('keyRes').textContent = ''; el('keyRes').className = 'keyres';
-    el('keyHint').textContent = (id === 'dry-run')
-      ? 'Оффлайн-режим: ключ не нужен, проверка детерминированная.'
-      : 'Ключ авторизации GigaChat — строка Base64 (client_id:client_secret) из личного кабинета GigaChat API; можно вставить пару client_id:client_secret. На диск не сохраняется.';
+    var hints = {
+      'dry-run': 'Оффлайн-режим: ключ не нужен, проверка детерминированная.',
+      'cloudru': 'API-ключ Cloud.ru Foundation Models (Key Secret вида base64.hex) из раздела Foundation Models → API-ключи. Модели GigaChat доступны как GigaChat/GigaChat-4-708B-A41 и др. На диск не сохраняется.',
+      'gigachat': 'Ключ авторизации GigaChat — строка Base64 (client_id:client_secret) из личного кабинета GigaChat API. Ключ Cloud.ru (вида base64.hex) тоже подойдёт — провайдер переключится сам.',
+      'openai': 'API-ключ OpenAI-совместимого провайдера (base_url задаётся в config.yaml). На диск не сохраняется.'
+    };
+    el('keyHint').textContent = hints[id] || hints['gigachat'];
+    el('key').placeholder = (id === 'cloudru') ? 'API-ключ Cloud.ru (base64.hex)' : 'ключ авторизации GigaChat (Base64)';
+  }
+  function isCloudRuKey(k){
+    return /^[A-Za-z0-9+/=_-]{16,}\\.[0-9a-fA-F]{16,}$/.test(String(k||'').replace(/\\s+/g,''));
   }
   el('model').addEventListener('change', function(){
     localStorage.setItem('rd_model_'+state.provider, el('model').value);
   });
-  el('key').addEventListener('input', function(){ el('keyRes').textContent=''; el('keyRes').className='keyres'; });
+  el('key').addEventListener('input', function(){
+    el('keyRes').textContent=''; el('keyRes').className='keyres';
+    var v = el('key').value.trim();
+    if (isCloudRuKey(v) && state.provider !== 'cloudru' && state.provider !== 'dry-run'){
+      selectProvider('cloudru');
+      el('key').value = v;
+      el('keyRes').className='keyres ok';
+      el('keyRes').textContent='Ключ формата Cloud.ru — выбран провайдер Cloud.ru (Foundation Models).';
+    }
+  });
   el('testKey').onclick = function(){
     var res = el('keyRes');
     if (state.provider === 'dry-run'){ res.className='keyres'; res.textContent='Оффлайн-режим: ключ не требуется.'; return; }
@@ -488,12 +505,23 @@ def make_job(body_text: str, upload_path: str | None, file_name: str,
             raise RuntimeError("текст работы пуст (не удалось извлечь содержимое)")
 
         cfg = load_config()
-        cfg["provider"] = provider
         cloud = dict(cfg.get("cloud_ai") or {})
+        actual_provider = provider
         if provider in ("gigachat", "cloud_ai"):
-            cloud["provider"] = "gigachat"
+            if looks_like_cloudru_key(api_key):
+                # ключ формата Cloud.ru (base64.hex): это Foundation Models, не OAuth GigaChat
+                actual_provider = "cloudru"
+                cloud["provider"] = "cloudru"
+                cloud["base_url"] = CLOUDRU_BASE_URL
+            else:
+                cloud["provider"] = "gigachat"
+        elif provider in ("cloudru", "cloud_ru"):
+            actual_provider = "cloudru"
+            cloud["provider"] = "cloudru"
+            cloud["base_url"] = CLOUDRU_BASE_URL
         elif provider == "openai":
             cloud["provider"] = "openai"
+        cfg["provider"] = actual_provider
         if model:
             cloud["model"] = model
         if api_key:
@@ -509,8 +537,9 @@ def make_job(body_text: str, upload_path: str | None, file_name: str,
         result.setdefault("meta", {})["text_chars"] = len(text)
         result["meta"]["structure_headings"] = len(structure)
         progress("Формирование отчёта", 95)
+        model_used = str((result.get("meta") or {}).get("model") or cloud.get("model", ""))
         return {"result": result, "file": file_name,
-                "provider": provider, "model": cloud.get("model", "")}
+                "provider": actual_provider, "model": model_used}
 
     return job
 
@@ -549,11 +578,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/config":
             cfg = load_config()
             default = str(cfg.get("provider") or "dry-run")
-            if default not in ("dry-run", "gigachat", "openai"):
+            if default not in ("dry-run", "cloudru", "gigachat", "openai"):
                 default = "dry-run"
             self._json(200, {
                 "providers": provider_choices(),
-                "models": {p: models_for(p) for p in ("dry-run", "gigachat", "openai")},
+                "models": {p: models_for(p) for p in ("dry-run", "cloudru", "gigachat", "openai")},
                 "default_provider": default,
                 "server_key": bool(os.getenv("CLOUD_AI_API_KEY")),
             })
@@ -630,12 +659,19 @@ class Handler(BaseHTTPRequestHandler):
         if provider == "dry-run":
             self._json(200, {"ok": True, "detail": "оффлайн-режим: ключ не требуется"})
             return
-        if provider not in ("gigachat", "cloud_ai", "openai"):
+        if provider not in ("gigachat", "cloud_ai", "cloudru", "openai"):
             self._json(400, {"ok": False, "error": f"неизвестный провайдер: {provider}"})
             return
         cfg = load_config()
         cloud = dict(cfg.get("cloud_ai") or {})
-        cloud["provider"] = "gigachat" if provider in ("gigachat", "cloud_ai") else "openai"
+        if provider in ("cloudru", "cloud_ru") or (
+                provider in ("gigachat", "cloud_ai") and looks_like_cloudru_key(api_key)):
+            cloud["provider"] = "cloudru"
+            cloud["base_url"] = CLOUDRU_BASE_URL
+        elif provider in ("gigachat", "cloud_ai"):
+            cloud["provider"] = "gigachat"
+        else:
+            cloud["provider"] = "openai"
         if model:
             cloud["model"] = model
         if api_key:
@@ -691,7 +727,7 @@ class Handler(BaseHTTPRequestHandler):
             if not text.strip() and not upload_path:
                 self._json(400, {"error": "нужен файл или текст работы"})
                 return
-            if provider not in ("dry-run", "gigachat", "cloud_ai", "openai"):
+            if provider not in ("dry-run", "gigachat", "cloud_ai", "cloudru", "openai"):
                 self._json(400, {"error": f"неизвестный провайдер: {provider}"})
                 return
 
@@ -709,7 +745,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"rd-orchestrator GUI: http://{args.host}:{args.port}  (dry-run / GigaChat; Ctrl+C — выход)")
+    print(f"rd-orchestrator GUI: http://{args.host}:{args.port}  (dry-run / Cloud.ru / GigaChat / OpenAI; Ctrl+C — выход)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

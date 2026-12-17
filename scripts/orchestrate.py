@@ -21,7 +21,7 @@ import providers
 from aggregate import aggregate_verdict
 
 VALID_AGENT_NAMES = ("rd", "logic")
-CLOUD_PROVIDERS = ("cloud_ai", "cloud", "gigachat", "openai", "compatible")
+CLOUD_PROVIDERS = ("cloud_ai", "cloud", "gigachat", "openai", "compatible", "cloudru", "cloud_ru", "cloud.ru", "foundation")
 
 # --- усечение текста (роли/пункт 1 оркестратора) -------------------------------
 
@@ -269,10 +269,17 @@ def cloud_config(config: dict, api_key: str | None = None) -> dict:
     prov = str(config.get("provider") or "gigachat").strip().lower()
     if prov in ("cloud_ai", "cloud"):
         prov = str(cloud.get("provider") or "gigachat").strip().lower()
-    cloud["provider"] = prov
     cloud["api_key"] = api_key or cloud.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
-    if not cloud.get("model"):
+    if prov in ("cloudru", "cloud_ru", "cloud.ru", "foundation"):
+        prov = "cloudru"
+        model = str(cloud.get("model") or "").strip()
+        if not model or model in ("GigaChat", "gpt-4o-mini", "gpt-4o"):
+            cloud["model"] = providers.CLOUDRU_MODEL_DEFAULT
+        base = str(cloud.get("base_url") or "").strip()
+        cloud["base_url"] = base if "cloud.ru" in base else providers.CLOUDRU_BASE_URL
+    elif not cloud.get("model"):
         cloud["model"] = "GigaChat" if prov.startswith("gigachat") else "gpt-4o-mini"
+    cloud["provider"] = prov
     return cloud
 
 

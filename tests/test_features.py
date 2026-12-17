@@ -77,9 +77,96 @@ def test_parse_json_object_plain_and_fenced():
 
 def test_provider_catalog():
     ids = [p["id"] for p in provider_choices()]
-    assert ids == ["dry-run", "gigachat", "openai"]
+    assert ids == ["dry-run", "cloudru", "gigachat", "openai"]
     assert "GigaChat" in models_for("gigachat")
+    assert "GigaChat/GigaChat-4-708B-A41" in models_for("cloudru")
     assert models_for("dry-run") == ["dry-run"]
+
+
+# --- Cloud.ru Foundation Models ------------------------------------------------
+
+CLOUDRU_KEY = "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx.0123456789abcdef0123456789abcdef"
+
+
+def test_looks_like_cloudru_key():
+    from providers import looks_like_cloudru_key
+    assert looks_like_cloudru_key(CLOUDRU_KEY)
+    assert looks_like_cloudru_key("  " + CLOUDRU_KEY + "\n")
+    assert not looks_like_cloudru_key(GIGA_KEY)
+    assert not looks_like_cloudru_key("")
+    assert not looks_like_cloudru_key("abc.def")
+
+
+def test_cloudru_chat_uses_foundation_models_endpoint(monkeypatch):
+    import providers
+    fake = _FakeRequests([_Resp(200, {"choices": [{"message": {"content": ' {"status":"pass"} '}}]})])
+    monkeypatch.setattr(providers, "requests", fake)
+    out = providers.chat([{"role": "user", "content": "hi"}],
+                         {"provider": "cloudru", "api_key": CLOUDRU_KEY, "model": ""})
+    assert out == '{"status":"pass"}'
+    url, kw = fake.calls[0]
+    assert url == "https://foundation-models.api.cloud.ru/v1/chat/completions"
+    assert kw["headers"]["Authorization"] == f"Bearer {CLOUDRU_KEY}"
+    assert kw["json"]["model"] == providers.CLOUDRU_MODEL_DEFAULT
+    assert kw["json"]["max_tokens"] == 4096
+
+
+def test_gigachat_provider_with_cloudru_key_autoroutes(monkeypatch):
+    import providers
+    providers._token_cache.clear()
+    fake = _FakeRequests([_Resp(200, {"choices": [{"message": {"content": "ok"}}]})])
+    monkeypatch.setattr(providers, "requests", fake)
+    out = providers.chat([{"role": "user", "content": "hi"}],
+                         {"provider": "gigachat", "api_key": CLOUDRU_KEY, "model": "GigaChat"})
+    assert out == "ok"
+    assert len(fake.calls) == 1
+    assert fake.calls[0][0].startswith("https://foundation-models.api.cloud.ru/v1/")
+
+
+def test_cloudru_chat_error_message_includes_hint(monkeypatch):
+    import providers
+    fake = _FakeRequests([_Resp(401, {"message": "Invalid API key"})])
+    monkeypatch.setattr(providers, "requests", fake)
+    with pytest.raises(RuntimeError) as ei:
+        providers.chat([{"role": "user", "content": "hi"}],
+                       {"provider": "cloudru", "api_key": CLOUDRU_KEY, "model": "GigaChat/GigaChat-4-708B-A41"})
+    msg = str(ei.value)
+    assert "Cloud.ru" in msg and "401" in msg and "Invalid API key" in msg and "ключ" in msg.lower()
+
+
+def test_cloudru_chat_empty_content_reports_reason(monkeypatch):
+    import providers
+    fake = _FakeRequests([_Resp(200, {"choices": [{"message": {"content": "", "reasoning": "..."}}]})])
+    monkeypatch.setattr(providers, "requests", fake)
+    with pytest.raises(RuntimeError) as ei:
+        providers.chat([{"role": "user", "content": "hi"}],
+                       {"provider": "cloudru", "api_key": CLOUDRU_KEY, "model": "GigaChat/GigaChat-4-708B-A41"})
+    assert "пустой ответ" in str(ei.value)
+
+
+def test_check_key_cloudru_lists_models(monkeypatch):
+    import providers
+    fake = _FakeRequests([], gets=[_Resp(200, {"data": [{"id": "GigaChat/GigaChat-4-708B-A41"}, {"id": "x/y"}]})])
+    monkeypatch.setattr(providers, "requests", fake)
+    detail = providers.check_key({"provider": "cloudru", "api_key": CLOUDRU_KEY})
+    assert "ключ принят Cloud.ru" in detail and "2" in detail
+    url, kw = fake.get_calls[0]
+    assert url == "https://foundation-models.api.cloud.ru/v1/models"
+    assert kw["headers"]["Authorization"] == f"Bearer {CLOUDRU_KEY}"
+    # даже если выбран GigaChat, ключ формата Cloud.ru уходит в Cloud.ru
+    fake2 = _FakeRequests([], gets=[_Resp(200, {"data": []})])
+    monkeypatch.setattr(providers, "requests", fake2)
+    detail2 = providers.check_key({"provider": "gigachat", "api_key": CLOUDRU_KEY})
+    assert "Cloud.ru" in detail2
+
+
+def test_orchestrate_cloudru_without_key_falls_back(monkeypatch):
+    monkeypatch.delenv("CLOUD_AI_API_KEY", raising=False)
+    cfg = _cfg(provider="cloudru")
+    out = orchestrate(GOOD, cfg, report_path="fixtures/report_good.txt")
+    assert out["meta"]["mode"] == "cloud_ai"
+    assert len(out["meta"]["cloud_errors"]) == 2
+    assert out["status"] == "pass"
 
 
 # --- нормализация вердикта модели ----------------------------------------------
@@ -158,13 +245,19 @@ class _Resp:
 
 
 class _FakeRequests:
-    def __init__(self, responses):
+    def __init__(self, responses, gets=None):
         self.responses = list(responses)
+        self.get_responses = list(gets or [])
         self.calls = []
+        self.get_calls = []
 
     def post(self, url, **kw):
         self.calls.append((url, kw))
         return self.responses.pop(0)
+
+    def get(self, url, **kw):
+        self.get_calls.append((url, kw))
+        return self.get_responses.pop(0)
 
 
 def test_prepare_auth_key_accepts_base64_pair_and_whitespace():

@@ -66,9 +66,25 @@ GIGACHAT_CHAT = "https://api.giga.chat/v1/chat/completions"
 
 PROVIDER_LABELS = {
     "dry-run": "dry-run (оффлайн, без ключа)",
+    "cloudru": "Cloud.ru (Foundation Models)",
     "gigachat": "GigaChat (Cloud AI, Сбер)",
     "openai": "OpenAI-совместимый API",
 }
+
+# Cloud.ru Foundation Models: OpenAI-совместимый API, ключ вида «base64.hex»
+CLOUDRU_BASE_URL = "https://foundation-models.api.cloud.ru/v1"
+CLOUDRU_MODEL_DEFAULT = "GigaChat/GigaChat-4-708B-A41"
+CLOUDRU_MODELS = [
+    "GigaChat/GigaChat-4-708B-A41",
+    "GigaChat/GigaChat-4-37B-A3",
+    "GigaChat/GigaChat-3-Pro",
+    "ai-sage/GigaChat3.5-432B-A28B",
+    "ai-sage/GigaChat3-10B-A1.8B",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-flash",
+]
+_CLOUDRU_KEY_RE = re.compile(r"^[A-Za-z0-9+/=_-]{16,}\.[0-9a-fA-F]{16,}$")
 
 GIGACHAT_MODELS = ["GigaChat", "GigaChat-Pro", "GigaChat-Max"]
 OPENAI_MODELS = ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "claude-3-5-sonnet"]
@@ -79,11 +95,19 @@ def provider_choices() -> List[Dict[str, str]]:
 
 
 def models_for(provider: str) -> List[str]:
+    if provider == "cloudru":
+        return CLOUDRU_MODELS
     if provider == "gigachat":
         return GIGACHAT_MODELS
     if provider == "openai":
         return OPENAI_MODELS
     return ["dry-run"]
+
+
+def looks_like_cloudru_key(raw: str) -> bool:
+    """Ключ Cloud.ru Foundation Models: <base64(client_id)>.<hex-секрет>."""
+    key = "".join((raw or "").split())
+    return bool(_CLOUDRU_KEY_RE.match(key))
 
 
 # --- разбор JSON-ответа модели ------------------------------------------------
@@ -394,6 +418,57 @@ def _openai_chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
     return data["choices"][0]["message"]["content"]
 
 
+# --- Cloud.ru Foundation Models (OpenAI-совместимый API) ------------------------
+
+def _cloudru_chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
+    api_key = "".join(str(cfg.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")).split())
+    if not api_key:
+        raise RuntimeError("не указан API-ключ Cloud.ru Foundation Models (введите ключ в настройках)")
+    if requests is None:  # pragma: no cover
+        raise RuntimeError("requests не установлен; pip install requests")
+    base = str(cfg.get("base_url") or CLOUDRU_BASE_URL).rstrip("/")
+    if "cloud.ru" not in base:
+        base = CLOUDRU_BASE_URL  # чужой base_url (например, от GigaChat) не подходит
+    url = base + "/chat/completions"
+    model = str(cfg.get("model") or "").strip()
+    if not model or model in ("GigaChat", "gpt-4o-mini", "gpt-4o"):
+        model = CLOUDRU_MODEL_DEFAULT
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.0,
+        "max_tokens": int(cfg.get("max_tokens") or 4096),
+    }
+    timeout = float(cfg.get("timeout_sec") or 60)
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    try:
+        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Cloud.ru: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})") from exc
+    if resp.status_code != 200:
+        detail = _response_detail(resp)
+        hint = ""
+        if resp.status_code in (401, 403):
+            hint = " (проверьте API-ключ Cloud.ru Foundation Models и срок его действия)"
+        elif resp.status_code == 404:
+            hint = f" (модель {model!r} недоступна; проверьте имя модели в каталоге Cloud.ru)"
+        elif resp.status_code == 429:
+            hint = " (превышен лимит запросов Cloud.ru, повторите позже)"
+        raise RuntimeError(f"Cloud.ru: HTTP {resp.status_code} — {detail}{hint}")
+    try:
+        data = resp.json()
+        msg = data["choices"][0]["message"]
+        content = msg.get("content")
+        if content is None:
+            content = ""
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise RuntimeError(f"Cloud.ru: неожиданный ответ API ({exc})") from exc
+    content = str(content).strip()
+    if not content:
+        raise RuntimeError("Cloud.ru: модель вернула пустой ответ (увеличьте max_tokens или выберите другую модель)")
+    return content
+
+
 # --- единая точка входа -------------------------------------------------------
 
 def _openai_models_url(base: str) -> str:
@@ -408,6 +483,31 @@ def check_key(cfg: Dict[str, Any]) -> str:
     provider = (cfg.get("provider") or "gigachat").strip().lower()
     api_key = cfg.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
     timeout = float(cfg.get("timeout_sec") or 30)
+    if provider in ("cloudru", "cloud_ru", "cloud.ru", "foundation", "foundation-models") or (
+            provider in ("gigachat", "cloud_ai", "cloud", "sber", "sberbank")
+            and looks_like_cloudru_key(api_key)):
+        if not api_key:
+            raise RuntimeError("не указан API-ключ Cloud.ru Foundation Models")
+        if requests is None:  # pragma: no cover
+            raise RuntimeError("requests не установлен")
+        base = str(cfg.get("base_url") or CLOUDRU_BASE_URL).rstrip("/")
+        if "cloud.ru" not in base:
+            base = CLOUDRU_BASE_URL
+        try:
+            resp = requests.get(base + "/models",
+                                headers={"Authorization": f"Bearer {''.join(api_key.split())}"},
+                                timeout=timeout)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"Cloud.ru: сеть недоступна ({type(exc).__name__}: {str(exc)[:160]})") from exc
+        if resp.status_code == 200:
+            try:
+                count = len(resp.json().get("data", []))
+            except Exception:  # noqa: BLE001
+                count = 0
+            return (f"ключ принят Cloud.ru Foundation Models, доступно моделей: {count} "
+                    f"(GigaChat: {CLOUDRU_MODEL_DEFAULT})")
+        hint = " (проверьте API-ключ и срок действия)" if resp.status_code in (401, 403) else ""
+        raise RuntimeError(f"Cloud.ru: HTTP {resp.status_code} — {_response_detail(resp)}{hint}")
     if provider in ("gigachat", "cloud_ai", "cloud", "sber", "sberbank"):
         if not api_key:
             raise RuntimeError("не указан ключ API GigaChat")
@@ -433,7 +533,13 @@ def check_key(cfg: Dict[str, Any]) -> str:
 def chat(messages: List[Dict[str, str]], cfg: Dict[str, Any]) -> str:
     """Вызвать модель. cfg: provider, api_key, model, base_url, timeout_sec, max_tokens."""
     provider = (cfg.get("provider") or "gigachat").strip().lower()
+    api_key = cfg.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
+    if provider in ("cloudru", "cloud_ru", "cloud.ru", "foundation", "foundation-models"):
+        return _cloudru_chat(messages, cfg)
     if provider in ("gigachat", "cloud_ai", "cloud", "sber", "sberbank"):
+        # ключ формата Cloud.ru (base64.hex) — это Foundation Models, а не OAuth GigaChat
+        if looks_like_cloudru_key(api_key):
+            return _cloudru_chat(messages, cfg)
         return _gigachat_chat(messages, cfg)
     if provider in ("openai", "compatible", "openai-compatible", "custom"):
         return _openai_chat(messages, cfg)

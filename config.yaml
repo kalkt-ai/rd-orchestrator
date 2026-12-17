@@ -7,10 +7,10 @@ provider: dry-run          # dry-run | gigachat | cloud_ai | openai
 mode: dry-run
 
 cloud_ai:
-  provider: gigachat       # gigachat | openai (OpenAI-совместимый)
+  provider: cloudru        # cloudru (Foundation Models) | gigachat | openai
   api_key: ""              # пусто: ключ вводится в GUI или берётся из CLOUD_AI_API_KEY
-  model: "GigaChat"        # GigaChat / GigaChat-Pro / GigaChat-Max | gpt-4o-mini ...
-  base_url: ""             # опционально: свой эндпоинт
+  model: ""                # пусто: для cloudru — GigaChat/GigaChat-4-708B-A41, для gigachat — GigaChat
+  base_url: ""             # опционально; для cloudru по умолчанию https://foundation-models.api.cloud.ru/v1
   timeout_sec: 60          # таймаут запроса к модели
   max_tokens: 4096         # лимит токенов на ответ
 

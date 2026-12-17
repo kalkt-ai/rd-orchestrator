@@ -8,6 +8,7 @@ docs/schema.json. Провайдер моделей выбирается фла�
 
 Запуск:
   python scripts/run.py --report fixtures/report_good.txt
+  python scripts/run.py --report work.pdf --provider cloudru --api-key <ключ>
   python scripts/run.py --report work.pdf --provider gigachat --api-key <ключ>
   python scripts/run.py --report work.docx --provider gigachat --pdf out.pdf
 
@@ -64,7 +65,7 @@ def main() -> int:
     parser.add_argument("--report", required=True, help="путь к отчёту (.txt/.pdf/.docx)")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="путь к config.yaml")
     parser.add_argument("--provider", default=None,
-                        choices=["dry-run", "gigachat", "cloud_ai", "openai"],
+                        choices=["dry-run", "cloudru", "gigachat", "cloud_ai", "openai"],
                         help="провайдер моделей (по умолчанию из config.yaml)")
     parser.add_argument("--model", default=None, help="модель провайдера")
     parser.add_argument("--api-key", default=None, help="ключ API (или CLOUD_AI_API_KEY)")
@@ -76,6 +77,9 @@ def main() -> int:
         config["provider"] = args.provider
     if args.model:
         config.setdefault("cloud_ai", {})["model"] = args.model
+    if args.provider == "cloudru":
+        config.setdefault("cloud_ai", {})["provider"] = "cloudru"
+        config["provider"] = "cloudru"
 
     report_path = Path(args.report)
     if report_path.exists():
