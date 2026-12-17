@@ -5,12 +5,14 @@
 """
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
-import run as run_module
-from run import ROOT
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import run as run_module  # noqa: E402
 
 
 def test_entrypoint_help_exits_zero():
