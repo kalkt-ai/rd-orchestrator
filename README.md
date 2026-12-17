@@ -9,7 +9,8 @@
 Статус: **v1.1 готова** (18.12): ядро + фикстуры + калибровка + веб-интерфейс
 с загрузкой PDF/DOCX/TXT, провайдерами (Cloud.ru Foundation Models / GigaChat /
 OpenAI), очередью задач, анимированным конвейером агентов, отчётом «якорь +
-правило РД», кэшем ответов модели и перепроверкой замечаний. Тесты: **97 passed**
+правило РД», кэшем ответов модели, перепроверкой замечаний и презентацией
+(PPTX/PDF). Тесты: **98 passed**
 без ключей и сети.
 
 ## Как это работает
@@ -89,7 +90,7 @@ python scripts/run.py --help
 ## Тестирование (одна команда, чистая checkout-копия)
 
 ```bash
-bash scripts/test.sh        # или: python -m pytest tests/ -q   → 97 passed
+bash scripts/test.sh        # или: python -m pytest tests/ -q   → 98 passed
 ```
 
 Покрытие: правило D4 (все комбинации, граница 0.7, веса), оркестратор
@@ -116,7 +117,9 @@ PDF/DOCX/TXT, нормализация ответа модели, оффлайн
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — принятые решения D1–D15 и их обоснование.
 - [`docs/schema.json`](docs/schema.json) — JSON-схема результата (замечания, правила, якоря, мета).
 - [`docs/EVALUATION.md`](docs/EVALUATION.md) — оценка качества на синтетическом корпусе (20 отчётов).
-- [`docs/presentation.md`](docs/presentation.md) — презентация проекта (план — `presentation_plan.md`).
+- [`docs/presentation.pptx`](docs/presentation.pptx) · [`docs/presentation.pdf`](docs/presentation.pdf) —
+  презентация к защите: 13 слайдов, 16:9 (генератор — `scripts/gen_presentation.py`);
+  текст слайдов и речь — [`docs/presentation.md`](docs/presentation.md).
 - [`roles/`](roles/) — роли агентов (оркестратор, РД, логика); [`skills/`](skills/) — чек-лист РД и критерии логики.
 
 ## Структура
@@ -129,9 +132,10 @@ scripts/      run.py (CLI) · gui.py (веб) · web_ui.html (SPA) · orchestrat
               cache.py (кэш ответов модели) · extract_text.py (PDF/DOCX/TXT)
               providers.py (Cloud.ru/GigaChat/OpenAI) · jobs.py (очередь + события)
               report_pdf.py (PDF/HTML/JSON с якорями) · gen_corpus.py
+              gen_presentation.py (PPTX/PDF-презентация)
 tests/        pytest: D4, оркестратор, golden, фичи, якоря/кэш/перепроверка, HTTP API
 fixtures/     синтетические отчёты + golden (good/mid/bad, корпус 20)
-docs/         DECISIONS.md, schema.json, EVALUATION.md, presentation.md
+docs/         DECISIONS.md, schema.json, EVALUATION.md, presentation.{pptx,pdf,md}
 config.yaml   провайдер, порог, веса, таймауты, бюджет токенов
 LICENSE       лицензия MIT
 .env.example  шаблон окружения без секретов
