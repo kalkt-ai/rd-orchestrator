@@ -547,6 +547,20 @@ def test_gui_page_has_animated_pipeline_and_options(gui_server):
         assert marker in page, marker
 
 
+def test_gui_js_element_ids_exist_and_no_double_lookup(gui_server):
+    """Регрессия: el(el('rdBar')) возвращал null и ронял applyEvent
+    («Cannot read properties of null (reading 'style')») после вердикта агента."""
+    import re
+    page = urllib.request.urlopen(gui_server + "/", timeout=5).read().decode("utf-8")
+    assert "el(el(" not in page
+    ids = set(re.findall(r'id="([A-Za-z0-9_-]+)"', page))
+    used = set(re.findall(r"el\('([A-Za-z0-9_-]+)'\)", page))
+    for marker in ("'rdBar'", "'logicBar'", '"rdBar"', '"logicBar"'):
+        assert marker in page, marker
+    assert "@keyframes" in page and "function applyEvent" in page
+    assert used <= ids, sorted(used - ids)
+
+
 def test_gui_cache_endpoints(gui_server):
     LLM_CACHE.clear()
     st = json.loads(urllib.request.urlopen(gui_server + "/api/cache", timeout=5).read())

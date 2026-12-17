@@ -561,7 +561,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
       var meta = 'балл: ' + (ev.score != null ? ev.score : '—') + ' · замечаний: ' + (ev.defects||0) +
                  ' · ' + fmtSec(ev.duration_ms||0) + (ev.cache_hit ? ' · из кэша' : '') + (ev.fallback ? ' · фолбэк' : '');
       setMeta(a, meta);
-      el(el(a === 'rd' ? 'rdBar' : 'logicBar')).style.width = Math.round((ev.score||0)*100) + '%';
+      el(a === 'rd' ? 'rdBar' : 'logicBar').style.width = Math.round((ev.score||0)*100) + '%';
       addLog((ev.fallback ? '⚠ ' : '✓ ') + agentName(a) + ': ' + (STATUS[ev.status] || ev.status) + ' · ' +
              meta, ev.fallback ? 'warn' : (ev.status === 'fail' ? 'warn' : 'ok'));
     } else if (t === 'aggregate'){
