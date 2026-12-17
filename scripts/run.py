@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""rd-orchestrator: единственная точка входа (Этап 0 — каркас).
+"""rd-orchestrator: единственная точка входа (Этап 1 — правило агрегации D4).
 
-v1.0 (dry-run): парсит аргументы, читает config.yaml, печатает сводный
-вердикт по docs/schema.json в режиме dry-run (детерминированно, без LLM).
-Полная маршрутизация на агентов — Этап 3 (scripts/orchestrate.py).
+v1.0 (dry-run): парсит аргументы, читает config.yaml, сводит вердикты двух
+агентов (РД, логика) по чистому правилу aggregate_verdict (D4) и печатает
+сводный вердикт по docs/schema.json (детерминированно, без LLM).
+Маршрутизация на реальных агентов, таймауты/ретраи, частичный результат —
+Этап 3 (scripts/orchestrate.py).
 
-Запуск:  python scripts/run.py --report fixtures/report_good.txt
+Запуск:  python scripts/run.py --report fixtures/report_good.txt [--config config.yaml]
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ try:
     import yaml
 except ImportError:  # pragma: no cover — requirements.txt содержит pyyaml
     yaml = None  # type: ignore
+
+from aggregate import aggregate_verdict
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,32 +42,25 @@ def load_config(path: Path) -> dict:
 
 def build_result(config: dict, report: str | None, report_path: str) -> dict:
     w = config["weights"]
-    weights = {"rd": w["rd"], "logic": w["logic"]}
-    threshold = config["threshold"]
     dr = config["dry_run"]
 
-    # Этап 3+ заменит это вызовом агентов; v1.0 — детерминированная заготовка.
-    rd_status, logic_status = dr["rd_status"], dr["logic_status"]
-    rd_score = float(dr["rd_score"])
-    logic_score = float(dr["logic_score"])
-
-    if rd_status == "fail" or logic_status == "fail":
-        status = "fail"
-    else:
-        total = rd_score * w["rd"] + logic_score * w["logic"]
-        status = "pass" if total >= threshold else "pass_with_remarks"
+    verdict = aggregate_verdict(
+        dr["rd_status"], float(dr["rd_score"]),
+        dr["logic_status"], float(dr["logic_score"]),
+        weights=w, threshold=config["threshold"],
+    )
 
     return {
-        "status": status,
-        "scores": {"rd": rd_score, "logic": logic_score,
-                   "total": round(rd_score * w["rd"] + logic_score * w["logic"], 3)},
+        "status": verdict["status"],
+        "scores": {"rd": float(dr["rd_score"]), "logic": float(dr["logic_score"]),
+                   "total": verdict["total"]},
         "findings": [],
         "partial": False,
         "meta": {
             "version": "v1.0",
             "mode": config["mode"],
-            "threshold_used": threshold,
-            "weights_used": weights,
+            "threshold_used": config["threshold"],
+            "weights_used": {"rd": w["rd"], "logic": w["logic"]},
             "report": report_path,
         },
     }
@@ -85,8 +82,8 @@ def main() -> int:
         if rp.exists():
             report_text = rp.read_text(encoding="utf-8")
         else:
-            # Этап 5: фикстуры появятся; на Этапе 0 отсутствие файла не ломает
-            # smoke-тест (запуск без фикстур на чистой копии до 22.12).
+            # Этап 5: фикстуры на месте; до 22.12 отсутствие файла не ломает
+            # smoke-тест на чистой копии.
             print(f"note: report file not found (will exist at Stage 5): {rp}", file=sys.stderr)
 
     result = build_result(config, report_text, args.report)

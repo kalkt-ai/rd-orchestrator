@@ -1,0 +1,19 @@
+{
+  "status": "pass",
+  "scores": {
+    "rd": 1.0,
+    "logic": 1.0,
+    "total": 1.0
+  },
+  "findings": [],
+  "partial": false,
+  "meta": {
+    "version": "v1.0",
+    "mode": "dry-run",
+    "threshold_used": 0.7,
+    "weights_used": {
+      "rd": 0.5,
+      "logic": 0.5
+    }
+  }
+}
