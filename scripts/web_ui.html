@@ -130,6 +130,59 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px sol
 @keyframes flowY{from{background-position:0 0}to{background-position:0 18px}}
 @keyframes in{to{opacity:1;transform:none}}
 
+/* --- история загрузок и журнал --- */
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill.link{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.pill.link:hover{border-color:var(--brand);color:var(--brand)}
+.pill.link b{font-weight:700;color:var(--brand)}
+.chip{text-decoration:none;display:inline-flex;align-items:center;gap:4px;line-height:1.2}
+.chip.danger:hover{border-color:var(--bad);color:var(--bad)}
+.extra{max-width:1180px;margin:0 auto;padding:0 28px 28px;display:flex;flex-direction:column;gap:20px}
+@media (max-width:920px){ .extra{padding:0 16px 28px} }
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.panel-head h2{margin:0}
+.panel-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tool-input,.tool-select{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;outline:none;min-width:0}
+.tool-input:focus,.tool-select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(59,91,219,.10)}
+.tool-input{width:220px}
+@media (max-width:640px){ .tool-input{width:100%;flex:1 1 150px} .panel-tools{width:100%} }
+.table-wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
+.hist-table{width:100%;border-collapse:collapse;font-size:12px;min-width:920px;margin-top:0}
+.hist-table th{background:var(--bg);padding:9px 8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.hist-table td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.hist-table tr:last-child td{border-bottom:none}
+.hsub{color:var(--muted);font-size:10.5px;font-weight:400}
+.herror{color:var(--bad);font-size:11px}
+.hist-actions{display:flex;gap:5px;flex-wrap:wrap}
+.mini{font-size:11px;font-weight:600;padding:4px 8px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer;line-height:1.2}
+.mini:hover{border-color:var(--brand);color:var(--brand)}
+.mini.danger:hover{border-color:var(--bad);color:var(--bad)}
+.vbadge{display:inline-block;font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;border:1px solid var(--line);white-space:nowrap}
+.vbadge.ok{color:var(--ok);border-color:rgba(15,123,63,.35);background:rgba(15,123,63,.08)}
+.vbadge.warn{color:var(--warn);border-color:rgba(154,103,0,.35);background:rgba(154,103,0,.09)}
+.vbadge.bad{color:var(--bad);border-color:rgba(179,38,30,.35);background:rgba(179,38,30,.08)}
+.vbadge.run{color:var(--brand);border-color:rgba(59,91,219,.35);background:rgba(59,91,219,.08)}
+.empty-inline{text-align:center;color:var(--muted);font-size:13px;padding:26px 12px 8px}
+.hist-detail{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);font-size:12px}
+.detail-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.detail-head .chip{margin-left:auto}
+.detail-meta{color:var(--muted);font-size:11.5px;line-height:1.55;margin:8px 0}
+.detail-meta b{color:var(--ink)}
+.journal{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg);
+  font-family:Consolas,ui-monospace,monospace;font-size:11.5px;padding:4px 0}
+.jrow{display:grid;grid-template-columns:132px 46px 170px 1fr;gap:8px;padding:6px 12px;border-bottom:1px dashed var(--line);align-items:start}
+.jrow:last-child{border-bottom:none}
+.jtime{color:var(--muted);white-space:nowrap}
+.jlevel{font-weight:700;font-size:10px;letter-spacing:.04em;color:var(--brand)}
+.jrow.level-warn .jlevel{color:var(--warn)}
+.jrow.level-error .jlevel{color:var(--bad)}
+.jsrc{color:var(--muted);word-break:break-word}
+.jmsg{color:var(--ink);word-break:break-word;white-space:pre-wrap;line-height:1.45}
+.jdet{display:block;color:var(--muted);font-size:10.5px;margin-top:2px;word-break:break-word}
+.journal-empty{color:var(--muted);padding:18px 14px;font-family:inherit}
+@media (max-width:760px){ .jrow{grid-template-columns:112px 44px 1fr} .jsrc{display:none} }
+
 .result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .verdict{font-size:19px;font-weight:800}
 .v-pass{color:var(--ok)} .v-remark{color:var(--warn)} .v-fail{color:var(--bad)}
@@ -181,7 +234,11 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
 </style></head><body>
 <header class="top">
   <div class="brand"><span class="logo"></span> rd-orchestrator <span class="tag">v1.1</span></div>
-  <div class="pill" id="health">проверка доступности…</div>
+  <div class="top-right">
+    <a class="pill link" href="#historyCard">История <b id="histCount">0</b></a>
+    <a class="pill link" href="#journalCard">Журнал <b id="journalCount">0</b></a>
+    <div class="pill" id="health">проверка доступности…</div>
+  </div>
 </header>
 <main class="layout">
   <section class="col">
@@ -333,11 +390,65 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     </div>
   </section>
 </main>
+<section class="extra">
+  <div class="card" id="historyCard">
+    <div class="panel-head">
+      <h2>История загрузок</h2>
+      <div class="panel-tools">
+        <input class="tool-input" id="historySearch" type="search" placeholder="Поиск: файл, провайдер, вердикт…">
+        <select class="tool-select" id="historyStatus" aria-label="Фильтр по вердикту">
+          <option value="">Все вердикты</option>
+          <option value="pass">pass</option>
+          <option value="pass_with_remarks">pass_with_remarks</option>
+          <option value="fail">fail</option>
+          <option value="error">ошибка</option>
+          <option value="running">в работе</option>
+        </select>
+        <button type="button" class="chip" id="historyRefresh">Обновить</button>
+        <button type="button" class="chip danger" id="historyClear">Очистить историю</button>
+      </div>
+    </div>
+    <div class="hint" id="historyHint">Проверки сохраняются локально (SQLite в logs/) и переживают перезапуск сервера. Ключи API и исходный текст работы не сохраняются — только метаданные и результат для повторной выгрузки отчёта.</div>
+    <div class="table-wrap" id="historyTableWrap" hidden>
+      <table class="hist-table">
+        <thead><tr>
+          <th>Время</th><th>Работа</th><th>Провайдер / модель</th><th>Вердикт</th>
+          <th>Баллы РД / лог. / итог</th><th>Замечания</th><th>Длительность</th><th>Действия</th>
+        </tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-inline" id="historyEmpty">История пока пуста — проверьте первую работу…</div>
+    <div class="hist-detail" id="historyDetail" hidden></div>
+  </div>
+
+  <div class="card" id="journalCard">
+    <div class="panel-head">
+      <h2>Журнал системы</h2>
+      <div class="panel-tools">
+        <select class="tool-select" id="journalLevel" aria-label="Уровень журнала">
+          <option value="">Все уровни</option>
+          <option value="info">info</option>
+          <option value="warn">warn</option>
+          <option value="error">error</option>
+        </select>
+        <input class="tool-input" id="journalSearch" type="search" placeholder="Поиск по журналу…">
+        <button type="button" class="chip" id="journalRefresh">Обновить</button>
+        <a class="chip" id="journalDownloadLog" href="/api/journal/download?format=log" download>Скачать .log</a>
+        <a class="chip" id="journalDownloadJsonl" href="/api/journal/download?format=jsonl" download>JSONL</a>
+        <button type="button" class="chip danger" id="journalClear">Очистить журнал</button>
+      </div>
+    </div>
+    <div class="hint" id="journalHint">События сервера и конвейера: загрузки, задачи, кэш, фолбэк, перепроверка, отчёты. Ключи и тексты работ в журнал не попадают.</div>
+    <div class="journal" id="journalList"><div class="journal-empty">Записей пока нет.</div></div>
+  </div>
+</section>
 <div class="footer">rd-orchestrator v1.1 · нормоконтроль по РД КнАГУ 013-2016 + проверка логики · якоря в тексте · кэш и перепроверка · отчёты формируются локально</div>
 <script>
 (function(){
   var state = {file:null, text:'', provider:'dry-run', models:{}, running:false, jobId:null, timer:null,
-               seenEvents:0, replaying:false, startedAt:0, elapsedTimer:null, agents:{}, errors:{}};
+               seenEvents:0, replaying:false, startedAt:0, elapsedTimer:null, agents:{}, errors:{},
+               origin:'text'};
   var el = function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
   function setHealth(txt, ok){ el('health').textContent = txt; el('health').style.color = ok ? '' : 'var(--warn)'; }
@@ -419,13 +530,14 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     fetch('/api/test-key', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({provider: state.provider, model: el('model').value.trim(), api_key: key})})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
-      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; })
-      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; });
+      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; refreshJournal(); })
+      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; refreshJournal(); });
   };
   el('clearCache').onclick = function(){
     fetch('/api/cache', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
       .then(function(r){ return r.json(); }).then(function(d){
         refreshCache(); el('cacheStats').textContent += ' · очищено: ' + (d.cleared||0);
+        refreshJournal();
       }).catch(function(){});
   };
 
@@ -441,9 +553,11 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
   });
   fileInput.addEventListener('change', function(){ if (fileInput.files.length) setFile(fileInput.files[0]); });
   function setFile(f){
-    state.file = f; el('fileName').textContent = f.name + ' · ' + Math.round(f.size/1024) + ' КБ';
+    state.file = f; state.origin = 'file';
+    el('fileName').textContent = f.name + ' · ' + Math.round(f.size/1024) + ' КБ';
     el('text').value = ''; state.text = '';
   }
+  el('text').addEventListener('input', function(){ state.origin = 'text'; });
 
   // пресеты
   Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function(b){
@@ -451,6 +565,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
       var name = b.dataset.preset;
       fetch('/api/preset/'+name).then(function(r){return r.text()}).then(function(t){
         el('text').value = t; state.text = t; state.file = null; fileInput.value='';
+        state.origin = 'preset:' + name;
         el('fileName').textContent = 'пример: ' + name;
         el('text').parentElement.open = true;
       });
@@ -616,6 +731,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     fd.append('api_key', el('key').value.trim());
     fd.append('recheck', el('recheck').checked ? '1' : '0');
     fd.append('use_cache', el('useCache').checked ? '1' : '0');
+    fd.append('source', state.file ? 'file' : (state.origin || 'text'));
 
     state.running = true; state.jobId = null; state.seenEvents = 0; state.replaying = false;
     state.startedAt = Date.now();
@@ -636,7 +752,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
 
     fetch('/api/check', {method:'POST', body: fd})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
-      .then(function(d){ state.jobId = d.job_id; poll(); })
+      .then(function(d){ state.jobId = d.job_id; refreshJournal(); poll(); })
       .catch(function(e){ finishError(e.message); });
   };
 
@@ -679,6 +795,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('jobElapsed').textContent = '· ' + dur.toFixed(1) + ' с';
     renderResult(j.result);
     refreshCache();
+    refreshHistory(); refreshJournal();
   }
   function finishError(msg){
     stopTimers();
@@ -689,6 +806,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('stage').textContent = 'Проверка не выполнена';
     setNode('report', 'error'); setBadge('report', 'ошибка', ''); setState('report', 'Проверка не выполнена');
     addLog('✗ Ошибка: ' + msg, 'error');
+    refreshHistory(); refreshJournal();
   }
   function showError(msg){
     el('progressCard').hidden = false; el('err').hidden = false; el('err').textContent = msg;
@@ -705,6 +823,23 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     if (a.section) out += ' · раздел «' + a.section + '»';
     if (a.partial) out += ' · частичное совпадение';
     return out;
+  }
+  function findingCardHtml(f){
+    var rule = f.rule || {};
+    var anchor = anchorText(f);
+    var whereCls = (f.anchor && !f.anchor.found && f.anchor.kind === 'not_found') ? ' bad' : '';
+    var vbadge = '';
+    if ('verified' in f) vbadge = '<span class="rbadge ' + (f.verified ? 'ok' : 'warn') + '">' + (f.verified ? '✓ цитата подтверждена' : 'цитата не найдена') + '</span>';
+    return '<div class="fcard sev-' + esc(f.severity||'info') + '">' +
+      '<div class="ftop"><span class="fcode">' + esc(f.code) + '</span>' +
+      '<span class="sev sev-' + esc(f.severity||'info') + '">' + esc(SEV[f.severity]||f.severity||'') + '</span>' +
+      (rule.clause ? '<span class="frule">п. ' + esc(rule.clause) + ' РД КнАГУ 013-2016</span>' : (f.agent === 'logic' ? '<span class="frule">критерии логики</span>' : '')) +
+      (anchor ? '<span class="fwhere' + whereCls + '">' + esc(anchor) + '</span>' : '') + vbadge + '</div>' +
+      '<div class="fmsg">' + esc(f.message) + '</div>' +
+      (f.quote ? '<div class="fquote">«' + esc(String(f.quote).slice(0,300)) + '»</div>' : '') +
+      (rule.requirement ? '<div class="freq"><b>Требование РД:</b> ' + esc(rule.requirement) + '</div>' : '') +
+      (f.recommendation ? '<div class="ffix"><b>Как исправить:</b> ' + esc(f.recommendation) + '</div>' : '') +
+      '</div>';
   }
   function renderResult(payload){
     var r = payload.result || {};
@@ -724,23 +859,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('sTotal').textContent = s.total != null ? s.total : '—';
 
     var html = '';
-    (r.findings || []).forEach(function(f){
-      var rule = f.rule || {};
-      var anchor = anchorText(f);
-      var whereCls = (f.anchor && !f.anchor.found && f.anchor.kind === 'not_found') ? ' bad' : '';
-      var vbadge = '';
-      if ('verified' in f) vbadge = '<span class="rbadge ' + (f.verified ? 'ok' : 'warn') + '">' + (f.verified ? '✓ цитата подтверждена' : 'цитата не найдена') + '</span>';
-      html += '<div class="fcard sev-' + esc(f.severity||'info') + '">' +
-        '<div class="ftop"><span class="fcode">' + esc(f.code) + '</span>' +
-        '<span class="sev sev-' + esc(f.severity||'info') + '">' + esc(SEV[f.severity]||f.severity||'') + '</span>' +
-        (rule.clause ? '<span class="frule">п. ' + esc(rule.clause) + ' РД КнАГУ 013-2016</span>' : (f.agent === 'logic' ? '<span class="frule">критерии логики</span>' : '')) +
-        (anchor ? '<span class="fwhere' + whereCls + '">' + esc(anchor) + '</span>' : '') + vbadge + '</div>' +
-        '<div class="fmsg">' + esc(f.message) + '</div>' +
-        (f.quote ? '<div class="fquote">«' + esc(f.quote.slice(0,300)) + '»</div>' : '') +
-        (rule.requirement ? '<div class="freq"><b>Требование РД:</b> ' + esc(rule.requirement) + '</div>' : '') +
-        (f.recommendation ? '<div class="ffix"><b>Как исправить:</b> ' + esc(f.recommendation) + '</div>' : '') +
-        '</div>';
-    });
+    (r.findings || []).forEach(function(f){ html += findingCardHtml(f); });
     if (!html) html = '<div class="ok-note" style="color:var(--ok);font-weight:600;font-size:13px">Замечаний нет — работа соответствует проверенным пунктам.</div>';
     el('findings').innerHTML = html;
 
@@ -783,6 +902,233 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('resultCard').hidden = false;
     el('resultCard').scrollIntoView({behavior:'smooth', block:'start'});
   }
+
+  // --- история загрузок --------------------------------------------------------
+  var hist = {entries:[], total:0, totalAll:0, openId:null};
+  var jrn = {entries:[], counts:{}, total:0, paused:false};
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function fmtTime(ts){
+    if (!ts) return '—';
+    var d = new Date(ts * 1000);
+    return pad2(d.getDate()) + '.' + pad2(d.getMonth()+1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+  function fmtDur(ms){
+    if (ms == null) return '—';
+    return ms < 1000 ? (Math.round(ms) + ' мс') : ((ms/1000).toFixed(1) + ' с');
+  }
+  function fmtNum(v){ return (v == null || v === '') ? '—' : esc(v); }
+  function historyStatusBadge(st){
+    if (st === 'pass') return '<span class="vbadge ok">pass</span>';
+    if (st === 'pass_with_remarks') return '<span class="vbadge warn">pass_with_remarks</span>';
+    if (st === 'fail') return '<span class="vbadge bad">fail</span>';
+    if (st === 'error') return '<span class="vbadge bad">ошибка</span>';
+    if (st === 'running') return '<span class="vbadge run">в работе</span>';
+    return '<span class="vbadge run">' + esc(st || '—') + '</span>';
+  }
+  function historyQuery(){
+    var p = '?limit=100';
+    var q = (el('historySearch').value || '').trim();
+    var st = el('historyStatus').value || '';
+    if (q) p += '&q=' + encodeURIComponent(q);
+    if (st) p += '&status=' + encodeURIComponent(st);
+    return p;
+  }
+  function refreshHistory(){
+    if (!el('historyBody')) return;
+    fetch('/api/history' + historyQuery()).then(function(r){ return r.json(); }).then(function(d){
+      if (!d || !d.ok) return;
+      hist.entries = d.entries || [];
+      hist.total = d.total || 0;
+      hist.totalAll = d.total_all || 0;
+      renderHistory();
+      el('histCount').textContent = (d.stats && d.stats.total != null) ? d.stats.total : hist.totalAll;
+    }).catch(function(){});
+  }
+  function renderHistory(){
+    var list = hist.entries || [];
+    var body = el('historyBody');
+    var wrap = el('historyTableWrap');
+    var empty = el('historyEmpty');
+    var filtered = !!((el('historySearch').value || '').trim() || (el('historyStatus').value || ''));
+    if (!list.length){
+      wrap.hidden = true;
+      empty.hidden = false;
+      empty.textContent = filtered ? 'Ничего не найдено по заданному фильтру.' : 'История пока пуста — проверьте первую работу…';
+      return;
+    }
+    wrap.hidden = false; empty.hidden = true;
+    var html = '';
+    list.forEach(function(e){
+      var sc = e.scores || {};
+      var sv = e.severities || {};
+      var name = esc(e.file_name || '—');
+      var src = e.source ? '<div class="hsub">' + esc(e.source) + (e.file_size != null ? ' · ' + esc(e.file_size) + ' Б' : '') + '</div>' : '';
+      var prov = esc(e.provider || '—') + (e.model ? '<div class="hsub">' + esc(e.model) + '</div>' : '') +
+        '<div class="hsub">' + (e.recheck ? 'перепроверка вкл.' : 'без перепроверки') + ' · ' + (e.use_cache ? 'кэш вкл.' : 'кэш выкл.') + '</div>';
+      var scores = 'РД ' + fmtNum(sc.rd) + ' / лог. ' + fmtNum(sc.logic) + '<div class="hsub">итог ' + fmtNum(sc.total) + '</div>';
+      var fnd = e.findings_count ? (esc(e.findings_count) + ' <span class="hsub">(кр. ' + esc(sv.critical||0) + ', сущ. ' + esc(sv.major||0) + ', незн. ' + esc(sv.minor||0) + ')</span>') : '0';
+      var actions = '';
+      if (e.status === 'error'){
+        actions += '<div class="herror" title="' + esc(e.error || '') + '">' + esc(String(e.error || 'ошибка').slice(0, 80)) + '</div>';
+      } else if (e.has_report){
+        actions += '<a class="mini" href="/api/history/' + e.id + '/report.pdf" target="_blank" rel="noopener">PDF</a>' +
+          '<a class="mini" href="/api/history/' + e.id + '/report.json" target="_blank" rel="noopener">JSON</a>' +
+          '<a class="mini" href="/api/history/' + e.id + '/report.html" target="_blank" rel="noopener">HTML</a>';
+      }
+      actions += '<button type="button" class="mini" data-hist-detail="' + e.id + '">Детали</button>' +
+        '<button type="button" class="mini danger" data-hist-del="' + e.id + '">Удалить</button>';
+      html += '<tr>' +
+        '<td>' + fmtTime(e.created_at) + (e.duration_ms != null ? '<div class="hsub">' + fmtDur(e.duration_ms) + '</div>' : '') + '</td>' +
+        '<td><b>' + name + '</b>' + src + (e.job_id ? '<div class="hsub mono">job ' + esc(e.job_id) + '</div>' : '') + '</td>' +
+        '<td>' + prov + '</td>' +
+        '<td>' + historyStatusBadge(e.status) + (e.partial ? ' <span class="vbadge warn">частично</span>' : '') + '</td>' +
+        '<td>' + scores + '</td>' +
+        '<td>' + fnd + '</td>' +
+        '<td>' + fmtDur(e.duration_ms) + '</td>' +
+        '<td><div class="hist-actions">' + actions + '</div></td>' +
+        '</tr>';
+    });
+    body.innerHTML = html;
+    Array.prototype.forEach.call(body.querySelectorAll('[data-hist-detail]'), function(b){
+      b.onclick = function(){ openHistoryDetail(parseInt(b.dataset.histDetail, 10)); };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-hist-del]'), function(b){
+      b.onclick = function(){ deleteHistoryEntry(parseInt(b.dataset.histDel, 10)); };
+    });
+    if (hist.openId != null && !list.some(function(e){ return e.id === hist.openId; })) closeHistoryDetail();
+  }
+  function closeHistoryDetail(){
+    hist.openId = null;
+    var box = el('historyDetail');
+    box.hidden = true; box.innerHTML = '';
+  }
+  function openHistoryDetail(id){
+    fetch('/api/history/' + id).then(function(r){ return r.json(); }).then(function(d){
+      if (!d || !d.ok || !d.entry) return;
+      var e = d.entry, p = d.payload || {};
+      hist.openId = id;
+      var box = el('historyDetail');
+      var findings = (p.result && p.result.findings) || [];
+      var cards = '';
+      findings.forEach(function(f){ cards += findingCardHtml(f); });
+      if (!cards) cards = '<div class="ok-note" style="color:var(--muted);padding:10px 0">Замечаний нет' + (e.status === 'error' ? ' (проверка завершилась ошибкой).' : '.') + '</div>';
+      var sc = e.scores || {};
+      box.innerHTML =
+        '<div class="detail-head"><b>Запись истории #' + esc(e.id) + ' · ' + esc(e.file_name || '—') + '</b>' + historyStatusBadge(e.status) +
+          '<button type="button" class="mini" id="historyDetailClose">Свернуть</button></div>' +
+        '<div class="detail-meta">' +
+          'Начата: <b>' + fmtTime(e.created_at) + '</b> · завершена: <b>' + fmtTime(e.finished_at) + '</b> · длительность: <b>' + fmtDur(e.duration_ms) + '</b><br>' +
+          'Провайдер: <b>' + esc(e.provider || '—') + '</b> · модель: <b>' + esc(e.model || '—') + '</b> · источник: <b>' + esc(e.source || '—') + '</b>' +
+          (e.file_size != null ? ' · размер: <b>' + esc(e.file_size) + ' Б</b>' : '') +
+          (e.text_chars != null ? ' · символов: <b>' + esc(e.text_chars) + '</b>' : '') + '<br>' +
+          'Баллы: РД <b>' + fmtNum(sc.rd) + '</b> · логика <b>' + fmtNum(sc.logic) + '</b> · итог <b>' + fmtNum(sc.total) + '</b>' +
+          ' · замечаний: <b>' + esc(e.findings_count || 0) + '</b> · попаданий в кэш: <b>' + esc(e.cache_hits || 0) + '</b>' +
+          (e.error ? '<br><span class="herror">Ошибка: ' + esc(e.error) + '</span>' : '') + '<br>' +
+          'Исходный текст работы в истории не хранится; сохранён только результат для повторной выгрузки отчёта.' +
+          ((e.status !== 'error' && e.has_report) ? ' <a class="mini" href="/api/history/' + e.id + '/report.pdf" target="_blank" rel="noopener">PDF</a> <a class="mini" href="/api/history/' + e.id + '/report.json" target="_blank" rel="noopener">JSON</a> <a class="mini" href="/api/history/' + e.id + '/report.html" target="_blank" rel="noopener">HTML</a>' : '') +
+        '</div>' +
+        ((e.status !== 'error' && e.has_report && findings.length) ? '<div class="findings-list">' + cards + '</div>' : '');
+      box.hidden = false;
+      el('historyDetailClose').onclick = closeHistoryDetail;
+      box.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }).catch(function(){});
+  }
+  function deleteHistoryEntry(id){
+    if (!window.confirm('Удалить запись истории #' + id + '?')) return;
+    fetch('/api/history/' + id, {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
+      if (hist.openId === id) closeHistoryDetail();
+      refreshHistory(); refreshJournal();
+    }).catch(function(){});
+  }
+
+  // --- журнал системы ----------------------------------------------------------
+  function journalQuery(){
+    var p = '?limit=300';
+    var lvl = el('journalLevel').value || '';
+    var q = (el('journalSearch').value || '').trim();
+    if (lvl) p += '&level=' + encodeURIComponent(lvl);
+    if (q) p += '&q=' + encodeURIComponent(q);
+    return p;
+  }
+  function updateJournalDownloads(){
+    var lvl = el('journalLevel').value || '';
+    var q = (el('journalSearch').value || '').trim();
+    var extra = (lvl ? '&level=' + encodeURIComponent(lvl) : '') + (q ? '&q=' + encodeURIComponent(q) : '');
+    el('journalDownloadLog').href = '/api/journal/download?format=log' + extra;
+    el('journalDownloadJsonl').href = '/api/journal/download?format=jsonl' + extra;
+  }
+  function refreshJournal(){
+    if (!el('journalList') || jrn.paused) return;
+    fetch('/api/journal' + journalQuery()).then(function(r){ return r.json(); }).then(function(d){
+      if (!d || !d.ok) return;
+      jrn.entries = d.entries || [];
+      jrn.counts = d.counts || {};
+      jrn.total = d.total || 0;
+      renderJournal();
+      el('journalCount').textContent = jrn.total;
+    }).catch(function(){});
+  }
+  function renderJournal(){
+    var box = el('journalList');
+    var list = jrn.entries || [];
+    if (!list.length){
+      var filtered = !!((el('journalLevel').value || '') || (el('journalSearch').value || '').trim());
+      box.innerHTML = '<div class="journal-empty">' + (filtered ? 'Записей по фильтру нет.' : 'Записей пока нет.') + '</div>';
+      return;
+    }
+    var atBottom = (box.scrollTop + box.clientHeight >= box.scrollHeight - 24);
+    var html = '';
+    list.forEach(function(e){
+      var det = '';
+      if (e.details && typeof e.details === 'object'){
+        try { det = '<span class="jdet">' + esc(JSON.stringify(e.details)) + '</span>'; } catch (err) { det = ''; }
+      }
+      html += '<div class="jrow level-' + esc(e.level || 'info') + '">' +
+        '<span class="jtime">' + fmtTime(e.ts) + '</span>' +
+        '<span class="jlevel">' + esc(String(e.level || 'info').toUpperCase()) + '</span>' +
+        '<span class="jsrc">' + esc(e.source || '') + (e.event ? '/' + esc(e.event) : '') + '</span>' +
+        '<span class="jmsg">' + esc(e.message || '') + det + '</span>' +
+        '</div>';
+    });
+    box.innerHTML = html;
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function initHistoryJournal(){
+    if (!el('historyBody')) return;
+    var hTimer = null;
+    el('historyRefresh').onclick = function(){ refreshHistory(); };
+    el('historySearch').addEventListener('input', function(){
+      if (hTimer) clearTimeout(hTimer);
+      hTimer = setTimeout(refreshHistory, 220);
+    });
+    el('historyStatus').onchange = refreshHistory;
+    el('historyClear').onclick = function(){
+      if (!window.confirm('Очистить всю историю загрузок? Отчёты из истории тоже удалятся.')) return;
+      fetch('/api/history', {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
+        closeHistoryDetail(); refreshHistory(); refreshJournal();
+      }).catch(function(){});
+    };
+    var jTimer = null;
+    el('journalRefresh').onclick = function(){ refreshJournal(); };
+    el('journalLevel').onchange = function(){ updateJournalDownloads(); refreshJournal(); };
+    el('journalSearch').addEventListener('input', function(){
+      updateJournalDownloads();
+      if (jTimer) clearTimeout(jTimer);
+      jTimer = setTimeout(refreshJournal, 220);
+    });
+    el('journalClear').onclick = function(){
+      if (!window.confirm('Очистить журнал системы?')) return;
+      fetch('/api/journal', {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
+        refreshJournal();
+      }).catch(function(){});
+    };
+    updateJournalDownloads();
+    refreshHistory(); refreshJournal();
+    setInterval(refreshJournal, 4000);
+    setInterval(function(){ if (!state.running) refreshHistory(); }, 8000);
+  }
+  initHistoryJournal();
 })();
 </script>
 </body></html>

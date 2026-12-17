@@ -52,8 +52,9 @@ class JobQueue:
     # --- API ------------------------------------------------------------------
 
     def submit(self, fn: Callable[[Callable[[str, int], None]], Dict[str, Any]],
-               meta: Optional[Dict[str, Any]] = None) -> str:
-        job_id = uuid.uuid4().hex[:12]
+               meta: Optional[Dict[str, Any]] = None,
+               job_id: Optional[str] = None) -> str:
+        job_id = job_id or uuid.uuid4().hex[:12]
         with self._lock:
             self._jobs[job_id] = {
                 "id": job_id,

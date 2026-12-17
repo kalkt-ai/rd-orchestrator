@@ -196,6 +196,58 @@
   событий, плавное воспроизведение событий завершённой задачи, общий таймер.
   Вёрстка SPA вынесена в `scripts/web_ui.html`, `gui.py` собирает его в `PAGE`.
 
+## D16 — История загрузок и журнал событий (18.12, реализовано)
+
+- `scripts/history.py`: локальное хранилище на stdlib `sqlite3` (файл
+  `logs/history.db`, каталог `logs/` в `.gitignore`; настройки —
+  `config.yaml::history` и env `RD_HISTORY_DB`), потокобезопасное (`RLock`),
+  таблицы:
+  - `history` — метаданные проверки (job_id, время создания/старта/финиша,
+    имя файла, источник `file/text/preset:*`, размер, провайдер, модель,
+    recheck/use_cache, статус, ошибка, баллы `rd/logic/total`, счётчики
+    замечаний по тяжести, cache_hits, partial, text_chars, duration_ms) и
+    `result_json` — сохранённый payload задачи (`result` + provider/model/file)
+    для повторной выгрузки PDF/JSON/HTML **после перезапуска** GUI;
+    исходный текст работы и ключи API не сохраняются (в результате остаются
+    только структура проверки, замечания и их цитаты).
+  - `journal` — события (ts, level `info/warn/error`, source, event, message,
+    details_json).
+- Лимиты и ротация: `history.max_entries` (200) и
+  `history.journal_max_entries` (2000); старые записи вытесняются при вставке.
+  `recover_unfinished()` при старте помечает незавершённые проверки как
+  `error` («прервана перезапуском сервера») и пишет событие в журнал.
+- Маскирование секретов: `redact()` вырезает ключ формата Cloud.ru
+  (`base64.hex`), `Bearer/Basic ...`, присваивания `api_key=…`, `token=…`,
+  `Authorization: …`, `password/secret` и длинные base64-строки → `‹скрыто›`;
+  в `details` поля `api_key/authorization/token/secret/...` заменяются целиком.
+  Длина сообщения ≤ 1200 символов, details ≤ 8000 байт JSON.
+- `scripts/jobs.py`: `JobQueue.submit(..., job_id=None)` — GUI заранее создаёт
+  `job_id` и запись истории, чтобы события шли в правильном порядке без гонки.
+- `scripts/gui.py`:
+  - ленивое хранилище `get_history()` (импорт не создаёт файлов);
+  - `POST /api/check` создаёт запись истории, пишет в журнал `upload_received`,
+    `job_queued`, `job_started`, события конвейера (`extract_*`, `orchestrator`,
+    `agent_start/done/error`, `cache_hit`, `recheck_*`, `aggregate`, `report`),
+    затем `job_done` или `job_error`; отклонённые запросы — `check_rejected`;
+  - журналируются проверка ключа (`key_checked`/`key_rejected`, без ключа),
+    очистка кэша (`cache_cleared`), удаление/очистка истории
+    (`history_deleted`/`history_cleared`), старт сервера (`server_start`);
+  - API: `GET /api/history?limit=&offset=&q=&status=`,
+    `GET /api/history/<id>` (запись + payload), `GET /api/history/<id>/report.pdf|json|html`,
+    `DELETE /api/history/<id>`, `DELETE /api/history`; `GET /api/journal?limit=&level=&q=&since_id=`,
+    `GET /api/journal/download?format=log|jsonl&level=&q=`, `DELETE /api/journal`;
+    `GET /api/health` дополнен сводками `history` и `journal`;
+    `Content-Disposition` использует RFC 5987 (кириллица в имени файла).
+- `scripts/web_ui.html`: секции «История загрузок» (таблица: время/длительность,
+  работа, провайдер/модель/опции, вердикт, баллы, замечания по тяжести,
+  действия PDF/JSON/HTML, «Детали» с карточками замечаний, «Удалить»; поиск,
+  фильтр статуса, обновить, очистить) и «Журнал системы» (уровень, источник,
+  сообщение + details, фильтр уровня, поиск, автообновление 4 с, скачивание
+  `.log`/`.jsonl`, очистка); счётчики истории/журнала в шапке.
+- Тесты: `tests/test_history_journal.py` и autouse-изоляция
+  `tests/conftest.py` (временная БД в `tmp_path` для каждого теста; рабочая
+  `logs/history.db` тестами не трогается).
+
 ## Открытые вопросы (для куратора)
 
 1. Какая площадка для remote: GitHub или GitVerse; имя репозитория и доступы.
