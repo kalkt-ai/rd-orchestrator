@@ -63,10 +63,10 @@ def load_config() -> dict:
         return yaml.safe_load(f) or {}
 
 
-# --- история загрузок и журнал --------------------------------------------------
+# --- история загрузок ----------------------------------------------------------
 
 def get_history() -> HistoryStore:
-    """Лениво открыть локальное хранилище истории и журнала (SQLite)."""
+    """Лениво открыть локальное хранилище истории проверок (SQLite)."""
     global HISTORY
     if HISTORY is not None:
         return HISTORY
@@ -84,21 +84,10 @@ def get_history() -> HistoryStore:
                 path = p if p.is_absolute() else ROOT / p
             try:
                 max_hist = int(h.get("max_entries", 200))
-                max_jr = int(h.get("journal_max_entries", 2000))
             except (TypeError, ValueError):
-                max_hist, max_jr = 200, 2000
-            HISTORY = HistoryStore(path, max_history=max_hist, max_journal=max_jr)
+                max_hist = 200
+            HISTORY = HistoryStore(path, max_history=max_hist)
     return HISTORY
-
-
-def _journal(message: str, *, level: str = "info", source: str = "server",
-             event: str = "", details: dict | None = None) -> int | None:
-    """Записать событие в журнал; сбой журнала не должен ломать проверку."""
-    try:
-        return get_history().add_journal(message, level=level, source=source,
-                                         event=event, details=details)
-    except Exception:  # noqa: BLE001
-        return None
 
 
 def _int_param(qs: dict, name: str, default: int, lo: int, hi: int) -> int:
@@ -107,91 +96,6 @@ def _int_param(qs: dict, name: str, default: int, lo: int, hi: int) -> int:
     except (TypeError, ValueError):
         value = default
     return max(lo, min(hi, value))
-
-
-def _journal_pipeline_event(history_id: int | None, job_id: str, ev: dict) -> None:
-    """Перевести событие конвейера в запись журнала (без текстов и ключей)."""
-    if history_id is None:
-        return
-    try:
-        t = str(ev.get("type") or "")
-        details: dict = {"history_id": history_id, "job_id": job_id}
-        if ev.get("agent"):
-            details["agent"] = ev["agent"]
-        agent = ev.get("agent")
-        name = "Агент РД" if agent == "rd" else ("Агент логики" if agent == "logic" else "Агент")
-        level, source, message = "info", "pipeline", ""
-
-        if t == "orchestrator":
-            source = "orchestrator"
-            message = "Оркестратор: " + str(ev.get("message") or "подготовка")
-            for key in ("provider", "model", "chars", "recheck", "cache_enabled"):
-                if key in ev:
-                    details[key] = ev[key]
-        elif t == "extract_start":
-            source = "upload"
-            message = str(ev.get("message") or "Извлечение текста из файла")
-        elif t == "extract_done":
-            source = "upload"
-            message = f"Текст готов: {ev.get('chars', 0)} символов, заголовков: {ev.get('headings', 0)}"
-            details["chars"] = ev.get("chars", 0)
-            details["headings"] = ev.get("headings", 0)
-        elif t == "agent_start":
-            source = "agent"
-            mode = "облачная модель" if ev.get("mode") == "cloud" else "dry-run"
-            message = f"{name}: запуск ({mode})"
-            details["mode"] = ev.get("mode")
-        elif t == "cache_hit":
-            source = "cache"
-            message = f"{name}: ответ взят из кэша (запрос к модели не потребовался)"
-        elif t == "recheck_start":
-            source = "agent"
-            message = f"{name}: перепроверка замечаний (второй проход)"
-        elif t == "recheck_done":
-            source = "agent"
-            confirmed = int(ev.get("confirmed") or 0)
-            rejected = int(ev.get("rejected") or 0)
-            message = f"{name}: перепроверка — подтверждено {confirmed}, отклонено {rejected}"
-            details.update(confirmed=confirmed, rejected=rejected, mode=ev.get("mode"))
-        elif t == "agent_warning":
-            level, source = "warn", "agent"
-            message = f"{name}: предупреждение — {ev.get('message') or ''}"
-        elif t == "agent_error":
-            level, source = "error", "agent"
-            message = (f"{name}: ошибка модели — {ev.get('message') or 'ошибка'}"
-                       + (" → офлайн-фолбэк" if ev.get("fallback") else ""))
-            details["error"] = ev.get("message")
-            details["fallback"] = bool(ev.get("fallback"))
-        elif t == "agent_done":
-            source = "agent" if not ev.get("cache_hit") else "cache"
-            fallback = bool(ev.get("fallback"))
-            status = ev.get("status")
-            if fallback or status == "fail":
-                level = "warn"
-            message = (f"{name}: готово — {status}, балл {ev.get('score')}, "
-                       f"замечаний {ev.get('defects', 0)}, {ev.get('duration_ms', 0)} мс")
-            if ev.get("cache_hit"):
-                message += " (из кэша)"
-            if fallback:
-                message += " (офлайн-фолбэк)"
-            for key in ("status", "score", "defects", "duration_ms", "cache_hit", "fallback"):
-                if key in ev:
-                    details[key] = ev[key]
-        elif t == "aggregate":
-            source = "orchestrator"
-            message = (f"Агрегация D4: {ev.get('status')}, балл {ev.get('total')} "
-                       f"(порог {ev.get('threshold')})")
-            for key in ("rule", "status", "total", "threshold"):
-                if key in ev:
-                    details[key] = ev[key]
-        elif t == "report":
-            source = "report"
-            message = str(ev.get("message") or "Отчёт сформирован: PDF · JSON · HTML")
-        else:
-            return
-        _journal(message, level=level, source=source, event=t, details=details)
-    except Exception:  # noqa: BLE001 — журнал не должен ломать конвейер
-        return
 
 
 # --- HTML (SPA) ---------------------------------------------------------------
@@ -245,24 +149,11 @@ def truthy(value: str, default: bool = False) -> bool:
 
 def make_job(body_text: str, upload_path: str | None, file_name: str,
              provider: str, model: str, api_key: str,
-             recheck: bool = False, use_cache: bool = True,
-             history_id: int | None = None, job_id: str = ""):
+             recheck: bool = False, use_cache: bool = True):
     """Собрать функцию задачи: извлечение -> оркестратор (события) -> отчёт."""
 
     def job(progress):
-        base_emit = getattr(progress, "emit", None) or (lambda *a, **k: None)
-
-        def emit(event=None, **fields):
-            base_emit(event, **fields)
-            if isinstance(event, dict):
-                payload = {**event, **fields}
-            else:
-                payload = {"type": event, **fields} if event is not None else dict(fields)
-            try:
-                _journal_pipeline_event(history_id, job_id, payload)
-            except Exception:  # noqa: BLE001
-                pass
-
+        emit = getattr(progress, "emit", None) or (lambda *a, **k: None)
         progress("Извлечение текста", 8)
         emit("extract_start", message="Извлечение текста из файла")
         text = body_text
@@ -396,12 +287,9 @@ class Handler(BaseHTTPRequestHandler):
             payload: dict = {"ok": True, "version": "v1.1", **QUEUE.stats(),
                              "cache": LLM_CACHE.stats()}
             try:
-                store = get_history()
-                payload["history"] = store.history_stats()
-                payload["journal"] = store.journal_stats()
+                payload["history"] = get_history().history_stats()
             except Exception:  # noqa: BLE001 — история не должна ронять health
                 payload["history"] = {"total": 0}
-                payload["journal"] = {"total": 0}
             self._json(200, payload)
             return
         if path == "/api/cache":
@@ -484,52 +372,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(404, {"ok": False, "error": "not found"})
             return
-        if path == "/api/journal":
-            try:
-                qs = urllib.parse.parse_qs(parsed.query)
-                limit = _int_param(qs, "limit", 200, 1, 2000)
-                level = (qs.get("level", [""])[0] or "").strip().lower() or None
-                if level == "all":
-                    level = None
-                if level and level not in ("info", "warn", "error"):
-                    self._json(400, {"ok": False, "error": f"неизвестный уровень журнала: {level}"})
-                    return
-                q = (qs.get("q", [""])[0] or "").strip() or None
-                since_id: int | None = None
-                if "since_id" in qs and str(qs["since_id"][0]).strip() != "":
-                    try:
-                        since_id = int(str(qs["since_id"][0]))
-                    except ValueError:
-                        since_id = None
-                res = get_history().journal_query(limit=limit, level=level, q=q,
-                                                  since_id=since_id)
-                self._json(200, {"ok": True, "entries": res["entries"],
-                                 "count": len(res["entries"]), "matched": res["matched"],
-                                 "total": res["total"], "max_id": res["max_id"],
-                                 "counts": res["counts"], "levels": res["levels"]})
-            except Exception as exc:  # noqa: BLE001
-                self._json(500, {"ok": False, "error": str(exc)})
-            return
-        if path == "/api/journal/download":
-            try:
-                qs = urllib.parse.parse_qs(parsed.query)
-                fmt = (qs.get("format", ["log"])[0] or "log").strip().lower()
-                if fmt not in ("log", "jsonl"):
-                    fmt = "log"
-                level = (qs.get("level", [""])[0] or "").strip().lower() or None
-                if level not in ("info", "warn", "error"):
-                    level = None
-                q = (qs.get("q", [""])[0] or "").strip() or None
-                body = get_history().export_journal(format=fmt, level=level, q=q)
-                fname = ("rd-orchestrator-journal.jsonl" if fmt == "jsonl"
-                         else "rd-orchestrator-journal.log")
-                ctype = ("application/x-ndjson; charset=utf-8" if fmt == "jsonl"
-                         else "text/plain; charset=utf-8")
-                self._send(200, body.encode("utf-8"), ctype,
-                           {"Content-Disposition": f"attachment; filename*=UTF-8''{fname}"})
-            except Exception as exc:  # noqa: BLE001
-                self._json(500, {"ok": False, "error": str(exc)})
-            return
         if path.startswith("/api/job/"):
             parts = [p for p in path.split("/") if p]
             job_id = parts[2] if len(parts) > 2 else ""
@@ -566,14 +408,9 @@ class Handler(BaseHTTPRequestHandler):
             model = qs.get("model", [""])[0]
             api_key = qs.get("api_key", [""])[0]
         if provider == "dry-run":
-            _journal("Проверка ключа (dry-run): ключ не требуется", source="provider",
-                     event="key_checked", details={"provider": provider, "ok": True})
             self._json(200, {"ok": True, "detail": "оффлайн-режим: ключ не требуется"})
             return
         if provider not in ("gigachat", "cloud_ai", "cloudru", "openai"):
-            _journal(f"Проверка ключа отклонена: неизвестный провайдер «{provider}»",
-                     level="warn", source="provider", event="key_rejected",
-                     details={"provider": provider, "ok": False, "error": "неизвестный провайдер"})
             self._json(400, {"ok": False, "error": f"неизвестный провайдер: {provider}"})
             return
         cfg = load_config()
@@ -590,17 +427,10 @@ class Handler(BaseHTTPRequestHandler):
             cloud["model"] = model
         if api_key:
             cloud["api_key"] = api_key
-        key_details = {"provider": provider, "model": model, "key_present": bool(api_key)}
         try:
             detail = check_key(cloud)
-            _journal(f"Проверка ключа ({provider}{'/' + model if model else ''}): ключ принят — {detail}",
-                     source="provider", event="key_checked",
-                     details={**key_details, "ok": True, "detail": detail})
             self._json(200, {"ok": True, "detail": detail})
         except Exception as exc:  # noqa: BLE001
-            _journal(f"Проверка ключа ({provider}{'/' + model if model else ''}): не принят — {exc}",
-                     level="warn", source="provider", event="key_rejected",
-                     details={**key_details, "ok": False, "error": str(exc)})
             self._json(400, {"ok": False, "error": str(exc)})
 
     def do_POST(self):  # noqa: N802
@@ -612,15 +442,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self._test_key(raw, ctype)
             except Exception as exc:  # noqa: BLE001
-                _journal(f"Проверка ключа: внутренняя ошибка — {exc}", level="error",
-                         source="provider", event="key_error", details={"error": str(exc)})
                 self._json(500, {"ok": False, "error": str(exc)})
             return
         if parsed.path == "/api/cache":
             cleared = LLM_CACHE.clear()
-            _journal(f"Кэш ответов модели очищен: {cleared} записей", source="cache",
-                     event="cache_cleared", details={"cleared": cleared,
-                                                     "stats": LLM_CACHE.stats()})
             self._json(200, {"ok": True, "cleared": cleared, "stats": LLM_CACHE.stats()})
             return
         if parsed.path != "/api/check":
@@ -645,9 +470,6 @@ class Handler(BaseHTTPRequestHandler):
                     file_name = upload[0] or "upload.txt"
                     suffix = Path(file_name).suffix.lower() or ".txt"
                     if suffix not in (".pdf", ".docx", ".doc", ".txt"):
-                        _journal(f"Загрузка отклонена: неподдерживаемый формат {suffix}",
-                                 level="warn", source="upload", event="check_rejected",
-                                 details={"reason": "unsupported_format", "suffix": suffix})
                         self._json(400, {"error": f"неподдерживаемый формат: {suffix}"})
                         return
                     file_size = len(upload[1])
@@ -674,15 +496,9 @@ class Handler(BaseHTTPRequestHandler):
                 source = "file" if upload_path else "text"
 
             if not text.strip() and not upload_path:
-                _journal("Запрос отклонён: нужен файл или текст работы", level="warn",
-                         source="upload", event="check_rejected",
-                         details={"reason": "empty_request"})
                 self._json(400, {"error": "нужен файл или текст работы"})
                 return
             if provider not in ("dry-run", "gigachat", "cloud_ai", "cloudru", "openai"):
-                _journal(f"Запрос отклонён: неизвестный провайдер «{provider}»", level="warn",
-                         source="upload", event="check_rejected",
-                         details={"reason": "unknown_provider", "provider": provider})
                 self._json(400, {"error": f"неизвестный провайдер: {provider}"})
                 return
 
@@ -703,44 +519,18 @@ class Handler(BaseHTTPRequestHandler):
                     recheck=recheck, use_cache=use_cache,
                     text_chars=text_source_chars,
                 )
-            except Exception as exc:  # noqa: BLE001 — история не должна блокировать проверку
-                _journal(f"Не удалось записать историю загрузки: {exc}", level="warn",
-                         source="history", event="history_error", details={"error": str(exc)})
-
-            src_label = {"file": "файл", "text": "текст"}.get(source, "пример " + source.split(":", 1)[-1])
-            size_note = ""
-            if file_size is not None:
-                size_note = f", {file_size} байт"
-            elif text_source_chars is not None:
-                size_note = f", {text_source_chars} символов"
-            _journal(
-                f"Поступила работа: {display_name} ({src_label}{size_note}) · провайдер {provider}"
-                + (" · ключ из формы" if api_key else ""),
-                source="upload", event="upload_received",
-                details={"history_id": history_id, "job_id": job_id,
-                         "file_name": display_name, "source": source,
-                         "file_size": file_size, "text_chars": text_source_chars,
-                         "provider": provider, "model": model,
-                         "recheck": recheck, "use_cache": use_cache,
-                         "key_supplied": bool(api_key)},
-            )
+            except Exception:  # noqa: BLE001 — история не должна блокировать проверку
+                history_id = None
 
             job_fn = make_job(text, upload_path, file_name, provider, model, api_key,
-                              recheck=recheck, use_cache=use_cache,
-                              history_id=history_id, job_id=job_id)
+                              recheck=recheck, use_cache=use_cache)
 
-            def tracked(progress, _job_fn=job_fn, _history_id=history_id, _job_id=job_id):
+            def tracked(progress, _job_fn=job_fn, _history_id=history_id):
                 if _history_id is not None:
                     try:
                         get_history().mark_running(_history_id)
                     except Exception:  # noqa: BLE001
                         pass
-                    _journal(f"Проверка начата: {display_name} · провайдер {provider}",
-                             source="job", event="job_started",
-                             details={"history_id": _history_id, "job_id": _job_id,
-                                      "file_name": display_name, "provider": provider,
-                                      "model": model, "recheck": recheck,
-                                      "use_cache": use_cache})
                 t0 = time.perf_counter()
                 try:
                     out = _job_fn(progress)
@@ -752,54 +542,22 @@ class Handler(BaseHTTPRequestHandler):
                                                          duration_ms=dur)
                         except Exception:  # noqa: BLE001
                             pass
-                    _journal(f"Проверка не выполнена: {display_name} — {exc}",
-                             level="error", source="job", event="job_error",
-                             details={"history_id": _history_id, "job_id": _job_id,
-                                      "file_name": display_name, "error": str(exc),
-                                      "duration_ms": dur})
                     raise
                 dur = int((time.perf_counter() - t0) * 1000)
                 if _history_id is not None:
                     try:
                         get_history().finish_history(_history_id, payload=out,
                                                      duration_ms=dur)
-                    except Exception as exc:  # noqa: BLE001
-                        _journal(f"Не удалось обновить историю проверки: {exc}",
-                                 level="warn", source="history", event="history_error",
-                                 details={"history_id": _history_id, "error": str(exc)})
-                result = out.get("result") or {}
-                scores = result.get("scores") or {}
-                findings = result.get("findings") or []
-                meta = result.get("meta") or {}
-                status = result.get("status") or "—"
-                total = scores.get("total")
-                dur_label = f"{dur} мс" if dur < 1000 else f"{dur / 1000:.1f} с"
-                message = (f"Проверка завершена: {display_name} → {status}"
-                           + (f", балл {total}" if total is not None else "")
-                           + f", замечаний {len(findings)}, {dur_label}")
-                _journal(message, source="job", event="job_done",
-                         details={"history_id": _history_id, "job_id": _job_id,
-                                  "file_name": display_name, "status": status,
-                                  "scores": scores, "findings": len(findings),
-                                  "duration_ms": dur, "provider": out.get("provider") or provider,
-                                  "model": out.get("model") or meta.get("model") or model,
-                                  "cache_hits": meta.get("cache_hits", 0),
-                                  "partial": bool(result.get("partial"))})
+                    except Exception:  # noqa: BLE001
+                        pass
                 return out
 
-            _journal(f"Задача поставлена в очередь: {display_name} · провайдер {provider}",
-                     source="job", event="job_queued",
-                     details={"history_id": history_id, "job_id": job_id,
-                              "file_name": display_name, "provider": provider,
-                              "recheck": recheck, "use_cache": use_cache})
             submitted_id = QUEUE.submit(tracked, meta={"file": file_name, "provider": provider,
                                                        "recheck": recheck, "use_cache": use_cache,
                                                        "history_id": history_id},
                                         job_id=job_id)
             self._json(200, {"job_id": submitted_id, "history_id": history_id})
         except Exception as exc:  # noqa: BLE001
-            _journal(f"Не удалось поставить задачу: {exc}", level="error",
-                     source="server", event="check_error", details={"error": str(exc)})
             self._json(500, {"error": str(exc)})
 
     def do_DELETE(self):  # noqa: N802
@@ -809,9 +567,6 @@ class Handler(BaseHTTPRequestHandler):
             store = get_history()
             if path == "/api/history":
                 cleared = store.clear_history()
-                if cleared:
-                    _journal(f"История загрузок очищена: {cleared} записей", source="history",
-                             event="history_cleared", details={"cleared": cleared})
                 self._json(200, {"ok": True, "cleared": cleared})
                 return
             if path.startswith("/api/history/"):
@@ -826,14 +581,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(404, {"ok": False, "error": "history entry not found"})
                     return
                 store.delete_history(history_id)
-                _journal(f"Запись истории #{history_id} удалена: {entry.get('file_name') or '—'}",
-                         source="history", event="history_deleted",
-                         details={"history_id": history_id, "file_name": entry.get("file_name")})
                 self._json(200, {"ok": True, "deleted": 1, "id": history_id})
-                return
-            if path == "/api/journal":
-                cleared = store.clear_journal()
-                self._json(200, {"ok": True, "cleared": cleared})
                 return
             self._json(404, {"ok": False, "error": "not found"})
         except Exception as exc:  # noqa: BLE001
@@ -848,22 +596,13 @@ def main(argv: list[str]) -> int:
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     try:
-        store = get_history()
-        recovered = store.recover_unfinished()
-        store.add_journal(
-            f"Сервер запущен: http://{args.host}:{args.port}",
-            source="server", event="server_start",
-            details={"host": args.host, "port": args.port, "pid": os.getpid(),
-                     "recovered": recovered},
-        )
-    except Exception as exc:  # noqa: BLE001 — GUI работает и без журнала
-        print(f"Предупреждение: история/журнал недоступны: {exc}")
+        get_history().recover_unfinished()
+    except Exception as exc:  # noqa: BLE001 — GUI работает и без истории
+        print(f"Предупреждение: история недоступна: {exc}")
     print(f"rd-orchestrator GUI: http://{args.host}:{args.port}  (dry-run / Cloud.ru / GigaChat / OpenAI; Ctrl+C — выход)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        _journal("Сервер остановлен", source="server", event="server_stop",
-                 details={"pid": os.getpid()})
         print("\nОстановлено.")
         return 0
     finally:

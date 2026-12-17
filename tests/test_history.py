@@ -1,4 +1,4 @@
-"""Тесты истории загрузок и журнала событий (SQLite, stdlib) и GUI API.
+"""Тесты истории загрузок (SQLite, stdlib) и GUI API.
 
 Всё оффлайн: dry-run, локальный HTTP-сервер на 127.0.0.1, временная БД в tmp_path
 (см. tests/conftest.py — autouse-фикстура history_store).
@@ -54,18 +54,16 @@ def _payload(text: str = MID, file: str = "report_mid.txt") -> dict:
 
 def test_history_store_persists_across_reopen(tmp_path):
     db = tmp_path / "history.db"
-    store = HistoryStore(db, max_history=10, max_journal=10)
+    store = HistoryStore(db, max_history=10)
     hid = store.add_history(job_id="job1", file_name="mid.txt", source="text",
                             provider="dry-run", model="gpt-dry", recheck=True,
                             text_chars=1234)
     store.mark_running(hid)
     payload = _payload()
     store.finish_history(hid, payload=payload, duration_ms=42)
-    store.add_journal("Задача поставлена в очередь", source="job", event="job_queued",
-                      details={"history_id": hid})
     store.close()
 
-    reopened = HistoryStore(db, max_history=10, max_journal=10)
+    reopened = HistoryStore(db, max_history=10)
     try:
         entry = reopened.get_history(hid)
         assert entry and entry["job_id"] == "job1" and entry["file_name"] == "mid.txt"
@@ -79,29 +77,20 @@ def test_history_store_persists_across_reopen(tmp_path):
         assert entry["has_report"] is True
         assert entry["payload"]["result"]["status"] == payload["result"]["status"]
         assert entry["payload"]["provider"] == "dry-run"
-
-        journal = reopened.list_journal()
-        assert len(journal) == 1 and journal[0]["event"] == "job_queued"
-        assert journal[0]["details"]["history_id"] == hid
         stats = reopened.history_stats()
         assert stats["total"] == 1 and stats["with_report"] == 1
-        assert reopened.journal_stats()["total"] == 1
     finally:
         reopened.close()
 
 
-def test_history_and_journal_rotation_limits(tmp_path):
-    store = HistoryStore(tmp_path / "h.db", max_history=3, max_journal=5)
+def test_history_rotation_limits(tmp_path):
+    store = HistoryStore(tmp_path / "h.db", max_history=3)
     try:
         ids = [store.add_history(file_name=f"f{i}.txt") for i in range(6)]
         left = [e["id"] for e in store.list_history(limit=50)["entries"]]
         assert left == list(reversed(ids[-3:]))
         assert store.list_history(limit=50)["total_all"] == 3
-
-        for i in range(9):
-            store.add_journal(f"событие {i}", event="probe")
-        entries = store.list_journal(limit=50)
-        assert [e["message"] for e in entries] == [f"событие {i}" for i in range(4, 9)]
+        assert store.history_stats()["total"] == 3
     finally:
         store.close()
 
@@ -141,74 +130,34 @@ def test_history_filters_search_and_delete(tmp_path):
         store.close()
 
 
-def test_journal_filters_search_and_export(tmp_path):
+def test_redaction_masks_secret_keys_in_history(tmp_path):
     store = HistoryStore(tmp_path / "h.db")
     try:
-        store.add_journal("сервер запущен", source="server", event="server_start")
-        store.add_journal("кэш очищен: 3", source="cache", event="cache_cleared")
-        store.add_journal("ошибка модели: timeout", level="warn", source="agent",
-                          event="agent_error", details={"fallback": True})
-        store.add_journal("проверка не выполнена", level="error", source="job",
-                          event="job_error", details={"error": "boom"})
-        stats = store.journal_stats()
-        assert stats["total"] == 4 and stats["counts"] == {"info": 2, "warn": 1, "error": 1}
-
-        warns = store.list_journal(level="warn")
-        assert [e["event"] for e in warns] == ["agent_error"]
-        found = store.journal_query(q="timeout")
-        assert found["matched"] == 1 and found["entries"][0]["details"]["fallback"] is True
-        latest = store.list_journal(limit=2)
-        assert [e["event"] for e in latest] == ["agent_error", "job_error"]
-
-        since = store.journal_query(since_id=latest[0]["id"] - 1)["entries"]
-        assert [e["event"] for e in since] == ["agent_error", "job_error"]
-
-        text_log = store.export_journal(format="log")
-        assert "server/server_start: сервер запущен" in text_log
-        assert "[WARN ] agent/agent_error: ошибка модели: timeout" in text_log
-        jsonl = store.export_journal(format="jsonl", level="error")
-        rows = [json.loads(x) for x in jsonl.strip().splitlines()]
-        assert len(rows) == 1 and rows[0]["event"] == "job_error"
-        assert store.export_journal(format="log", q="нет-такого") == ""
-
-        assert store.clear_journal() == 4
-        assert store.journal_stats()["total"] == 0
-    finally:
-        store.close()
-
-
-def test_redaction_masks_secret_keys_in_messages_and_details(tmp_path):
-    store = HistoryStore(tmp_path / "h.db")
-    try:
-        store.add_journal(
-            f"ключ пользователя {FAKE_KEY} и Bearer abcdefghijklmnop1234567890",
-            source="provider", event="key_probe",
-            details={"api_key": FAKE_KEY, "Authorization": "Bearer " + FAKE_KEY,
-                     "nested": {"token": "сверхсекретный", "provider": "cloudru"},
-                     "cloud_key": "длинный-ключ-7999", "ok": False},
+        store.add_history(job_id="j1", file_name="отчёт_" + FAKE_KEY + ".txt",
+                          provider="cloudru", model="Bearer abcdefghijklmnop1234567890")
+        store.finish_history(
+            1, error="ошибка: api_key=" + FAKE_KEY + " не принят, Authorization: Bearer " + FAKE_KEY
         )
-        store.add_history(file_name="отчёт_" + FAKE_KEY + ".txt", provider="cloudru")
-        store.add_journal("ошибка: api_key=" + FAKE_KEY + " не принят", level="error",
-                          source="provider", event="key_rejected")
-
-        dump = json.dumps(store.list_journal(limit=50), ensure_ascii=False)
-        dump += store.export_journal(format="log") + store.export_journal(format="jsonl")
-        dump += json.dumps(store.list_history(limit=50), ensure_ascii=False)
+        dump = json.dumps(store.list_history(limit=50), ensure_ascii=False)
         assert FAKE_KEY not in dump
         assert "0123456789abcdef0123456789abcdef" not in dump
         assert "abcdefghijklmnop1234567890" not in dump
         assert "‹скрыто›" in dump
-        details = store.list_journal()[0]["details"]
-        assert details["api_key"] == "‹скрыто›"
-        assert details["Authorization"] == "‹скрыто›"
-        assert details["nested"]["token"] == "‹скрыто›"
-        assert details["nested"]["provider"] == "cloudru"
-        assert "7999" in details["cloud_key"]
-        assert redact(f"Authorization: Bearer {FAKE_KEY}") == "Authorization: ‹скрыто›"
+        entry = store.get_history(1)
+        assert entry["file_name"].startswith("отчёт") and entry["file_name"].endswith(".txt")
+        assert "‹скрыто›" in entry["file_name"]
+        assert entry["error"].startswith("ошибка:") and "не принят" in entry["error"]
+        assert entry["error"].count("‹скрыто›") >= 2
 
-        long_msg = "x" * 5000
-        store.add_journal(long_msg, event="long")
-        assert len(store.list_journal()[-1]["message"]) <= 1200
+        assert redact(f"Authorization: Bearer {FAKE_KEY}") == "Authorization: ‹скрыто›"
+        assert redact("token=секрет123") == "token: ‹скрыто›"
+        assert len(redact("ж" * 5000)) == 5000  # redact не обрезает, обрезка — в хранилище
+        assert redact("x" * 5000) == "‹скрыто›"  # длинная base64-подобная строка
+
+        store.add_history(file_name="f_" + "я" * 600 + ".txt")
+        assert len(store.list_history()["entries"][0]["file_name"]) <= 255
+        store.finish_history(2, error="e" * 5000)
+        assert len(store.get_history(2)["error"]) <= 1200
     finally:
         store.close()
 
@@ -231,8 +180,6 @@ def test_recover_unfinished_marks_running_and_queued(tmp_path):
         assert reopened.get_history(r)["status"] == "error"
         assert reopened.get_history(d)["status"] != "error"
         assert reopened.recover_unfinished() == 0
-        events = [e["event"] for e in reopened.list_journal()]
-        assert events == ["recover_interrupted"]
     finally:
         reopened.close()
 
@@ -296,12 +243,12 @@ def _multipart(fields: dict, file_field: str | None = None, filename: str = "",
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
-def test_gui_check_persists_history_journal_and_reports_after_restart(gui_server, monkeypatch):
+def test_gui_check_persists_history_and_reports_after_restart(gui_server, monkeypatch):
     import gui
 
     out = _post_form(gui_server + "/api/check",
                      {"text": MID, "provider": "dry-run", "recheck": "1",
-                      "use_cache": "0", "source": "text"})
+                      "use_cache": "0", "source": "text", "api_key": FAKE_KEY})
     job_id = out["job_id"]
     history_id = out["history_id"]
     assert isinstance(history_id, int)
@@ -310,7 +257,7 @@ def test_gui_check_persists_history_journal_and_reports_after_restart(gui_server
 
     health = _get_json(gui_server + "/api/health")
     assert health["history"]["total"] == 1 and health["history"]["with_report"] == 1
-    assert health["journal"]["total"] >= 5
+    assert "journal" not in health
 
     listing = _get_json(gui_server + "/api/history")
     assert listing["ok"] is True and listing["total"] == 1
@@ -327,23 +274,15 @@ def test_gui_check_persists_history_journal_and_reports_after_restart(gui_server
     detail = _get_json(f"{gui_server}/api/history/{history_id}")
     assert detail["entry"]["id"] == history_id
     assert detail["payload"]["result"]["status"] == entry["status"]
-    # полный исходный текст работы в историю не попадает (только фрагменты-цитаты
-    # замечаний и счётчик символов в результате)
+    # полный исходный текст работы и ключ API в историю не попадают
     raw_db = Path(gui.HISTORY.path).read_bytes()
     decoded = raw_db.decode("utf-8", "ignore")
     assert MID not in decoded
     assert MID[:80] not in decoded
+    assert FAKE_KEY not in decoded
     assert "1.1 Обязательные элементы.\n" not in decoded
     assert entry["text_chars"] == len(MID)
     assert detail["payload"]["result"]["meta"]["text_chars"] == len(MID)
-
-    events = [e["event"] for e in _get_json(gui_server + "/api/journal?limit=500")["entries"]]
-    for ev in ("upload_received", "job_queued", "job_started", "extract_start",
-               "extract_done", "orchestrator", "agent_start", "recheck_start",
-               "recheck_done", "agent_done", "aggregate", "report", "job_done"):
-        assert ev in events, ev
-    assert events.index("upload_received") < events.index("job_queued") < events.index("job_started")
-    assert events.index("job_started") < events.index("job_done")
 
     # --- имитация перезапуска сервера: новый HistoryStore на том же файле ---
     db_path = Path(gui.HISTORY.path)
@@ -352,12 +291,9 @@ def test_gui_check_persists_history_journal_and_reports_after_restart(gui_server
     reopened = HistoryStore(db_path)
     monkeypatch.setattr(gui, "HISTORY", reopened)
     try:
-        listing2 = _get_json(gui_server + "/api/history")
+        listing2 = _get_json(f"{gui_server}/api/history")
         assert listing2["total"] == 1 and listing2["entries"][0]["id"] == history_id
         assert listing2["entries"][0]["status"] == entry["status"]
-        journal2 = _get_json(gui_server + "/api/journal?limit=500")
-        assert any(e["event"] == "job_done" for e in journal2["entries"])
-        assert any(e["event"] == "upload_received" for e in journal2["entries"])
 
         rep_json = _get_json(f"{gui_server}/api/history/{history_id}/report.json")
         assert rep_json["result"]["status"] == entry["status"]
@@ -371,21 +307,11 @@ def test_gui_check_persists_history_journal_and_reports_after_restart(gui_server
             assert len(pdf) > 3000
         else:
             assert b"<html" in pdf
-        dl = urllib.request.urlopen(
-            f"{gui_server}/api/journal/download?format=log", timeout=5)
-        assert dl.headers.get("Content-Type", "").startswith("text/plain")
-        assert "upload_received" in dl.read().decode("utf-8")
-        jsonl = urllib.request.urlopen(
-            f"{gui_server}/api/journal/download?format=jsonl&level=info", timeout=5).read()
-        rows = [json.loads(x) for x in jsonl.decode("utf-8").splitlines() if x.strip()]
-        assert rows and all(r["level"] == "info" for r in rows)
     finally:
         reopened.close()
 
 
-def test_gui_error_job_is_recorded_in_history_and_journal(gui_server, monkeypatch):
-    import gui
-
+def test_gui_error_job_is_recorded_in_history(gui_server, monkeypatch):
     body, ctype = _multipart({"provider": "dry-run", "source": "file"},
                              file_field="file", filename="broken.pdf",
                              data=b"%PDF-1.4 not really a pdf", ctype="application/pdf")
@@ -409,24 +335,20 @@ def test_gui_error_job_is_recorded_in_history_and_journal(gui_server, monkeypatc
         urllib.request.urlopen(f"{gui_server}/api/history/{entry['id']}/report.json", timeout=5)
     assert exc.value.code == 409
 
-    events = [(e["event"], e["level"]) for e in
-              _get_json(gui_server + "/api/journal?limit=200")["entries"]]
-    assert ("job_started", "info") in events
-    assert any(ev == "job_error" and lvl == "error" for ev, lvl in events)
-    errs = _get_json(gui_server + "/api/journal?level=error")["entries"]
-    assert any(e["event"] == "job_error" for e in errs)
 
+def test_gui_rejections_and_testkey(gui_server, monkeypatch):
+    import gui
 
-def test_gui_rejections_and_testkey_are_journaled(gui_server):
     # пустой запрос
     req = urllib.request.Request(gui_server + "/api/check", data=b"",
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(req, timeout=5)
     assert exc.value.code == 400
-    # неизвестный провайдер
+    # неизвестный провайдер (с ключом в запросе — ключ не должен попасть на диск)
     with pytest.raises(urllib.error.HTTPError) as exc:
-        _post_form(gui_server + "/api/check", {"text": MID, "provider": "nope"})
+        _post_form(gui_server + "/api/check",
+                   {"text": MID, "provider": "nope", "api_key": FAKE_KEY})
     assert exc.value.code == 400
     # неподдерживаемый формат файла
     body, ctype = _multipart({"provider": "dry-run"}, file_field="file",
@@ -440,28 +362,15 @@ def test_gui_rejections_and_testkey_are_journaled(gui_server):
     ok = _post_form(gui_server + "/api/test-key", {"provider": "dry-run"})
     assert ok["ok"] is True
     with pytest.raises(urllib.error.HTTPError) as exc:
-        _post_form(gui_server + "/api/test-key", {"provider": "nope"})
+        _post_form(gui_server + "/api/test-key", {"provider": "nope", "api_key": FAKE_KEY})
     assert exc.value.code == 400
 
-    journal = _get_json(gui_server + "/api/journal?limit=200")["entries"]
-    events = [e["event"] for e in journal]
-    assert events.count("check_rejected") == 3
-    assert "key_checked" in events and "key_rejected" in events
     assert _get_json(gui_server + "/api/history")["total"] == 0
-
-    # секретный ключ не должен попасть в журнал даже при проверке ключа
-    req = urllib.request.Request(gui_server + "/api/check",
-                                 data=urllib.parse.urlencode(
-                                     {"text": MID, "provider": "nope",
-                                      "api_key": FAKE_KEY}).encode(),
-                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
-    with pytest.raises(urllib.error.HTTPError):
-        urllib.request.urlopen(req, timeout=5)
-    dump = json.dumps(_get_json(gui_server + "/api/journal?limit=200"), ensure_ascii=False)
-    assert FAKE_KEY not in dump
+    raw_db = Path(gui.HISTORY.path).read_bytes().decode("utf-8", "ignore")
+    assert FAKE_KEY not in raw_db
 
 
-def test_gui_clear_cache_delete_history_and_clear_journal(gui_server):
+def test_gui_clear_cache_delete_history_and_clear(gui_server):
     out = _post_form(gui_server + "/api/check", {"text": GOOD, "provider": "dry-run",
                                                  "use_cache": "0"})
     _wait_job(gui_server, out["job_id"])
@@ -486,41 +395,44 @@ def test_gui_clear_cache_delete_history_and_clear_journal(gui_server):
     assert _get_json_request(req)["cleared"] == 1
     assert _get_json(gui_server + "/api/history")["total"] == 0
 
-    types = [e["event"] for e in _get_json(gui_server + "/api/journal?limit=500")["entries"]]
-    for ev in ("cache_cleared", "history_deleted", "history_cleared"):
-        assert ev in types, ev
 
-    req = urllib.request.Request(f"{gui_server}/api/journal", method="DELETE")
-    cleared = _get_json_request(req)
-    assert cleared["ok"] is True and cleared["cleared"] >= 1
-    journal = _get_json(gui_server + "/api/journal")
-    assert journal["total"] == 0 and journal["entries"] == []
-
-
-def test_gui_journal_bad_parameters(gui_server):
-    with pytest.raises(urllib.error.HTTPError) as exc:
-        urllib.request.urlopen(gui_server + "/api/journal?level=verbose", timeout=5)
-    assert exc.value.code == 400
+def test_gui_history_bad_parameters(gui_server):
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(gui_server + "/api/history/abc", timeout=5)
     assert exc.value.code == 400
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(gui_server + "/api/history/99999/report.pdf", timeout=5)
     assert exc.value.code == 404
+    # limit/offset вне диапазона мягко ограничиваются, мусор — значение по умолчанию
+    res = _get_json(gui_server + "/api/history?limit=0&offset=-5")
+    assert res["ok"] is True and res["limit"] == 1 and res["offset"] == 0
+    res = _get_json(gui_server + "/api/history?limit=abc&offset=xyz")
+    assert res["ok"] is True and res["limit"] == 100 and res["offset"] == 0
 
 
-def test_spa_has_history_and_journal_panels(gui_server):
+def test_journal_endpoints_removed(gui_server):
+    for url, method in ((gui_server + "/api/journal", "GET"),
+                        (gui_server + "/api/journal/download?format=log", "GET"),
+                        (gui_server + "/api/journal", "DELETE")):
+        req = urllib.request.Request(url, method=method)
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(req, timeout=5)
+        assert exc.value.code == 404, (url, method)
+
+
+def test_spa_has_history_panel_without_journal(gui_server):
     page = urllib.request.urlopen(gui_server + "/", timeout=5).read().decode("utf-8")
-    for marker in ("История загрузок", "Журнал системы", "historyCard", "journalCard",
+    for marker in ("История загрузок", "historyCard",
                    "historySearch", "historyStatus", "historyRefresh", "historyClear",
                    "historyBody", "historyDetail", "historyEmpty", "histCount",
-                   "journalList", "journalLevel", "journalSearch", "journalRefresh",
-                   "journalClear", "journalDownloadLog", "journalDownloadJsonl",
-                   "journalCount", "refreshHistory", "refreshJournal",
-                   "findingCardHtml", "data-hist-detail", "data-hist-del",
-                   "/api/history/", "/api/journal/download", "setInterval(refreshJournal"):
+                   "refreshHistory", "findingCardHtml", "data-hist-detail", "data-hist-del",
+                   "/api/history/", "setInterval(function(){ if (!state.running) refreshHistory(); }"):
         assert marker in page, marker
+    for removed in ("Журнал системы", "journalCard", "journalCount", "refreshJournal",
+                    "/api/journal", "journalList"):
+        assert removed not in page, removed
     ids = __import__("re").findall(r'id="([A-Za-z0-9_-]+)"', page)
     assert len(ids) == len(set(ids)), "дублирующиеся id в SPA"
-    # ключевые маркеры прежней версии на месте
-    assert "applyEvent" in page and "node-orch" in page and 'id="eventLog"' in page
+    # журнал агентов (события текущей задачи) и конвейер остаются на месте
+    for marker in ("Журнал агентов", "applyEvent", "node-orch", 'id="eventLog"'):
+        assert marker in page, marker

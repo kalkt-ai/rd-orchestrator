@@ -130,7 +130,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px sol
 @keyframes flowY{from{background-position:0 0}to{background-position:0 18px}}
 @keyframes in{to{opacity:1;transform:none}}
 
-/* --- история загрузок и журнал --- */
+/* --- история загрузок --- */
 .top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pill.link{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
 .pill.link:hover{border-color:var(--brand);color:var(--brand)}
@@ -169,19 +169,6 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px sol
 .detail-head .chip{margin-left:auto}
 .detail-meta{color:var(--muted);font-size:11.5px;line-height:1.55;margin:8px 0}
 .detail-meta b{color:var(--ink)}
-.journal{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg);
-  font-family:Consolas,ui-monospace,monospace;font-size:11.5px;padding:4px 0}
-.jrow{display:grid;grid-template-columns:132px 46px 170px 1fr;gap:8px;padding:6px 12px;border-bottom:1px dashed var(--line);align-items:start}
-.jrow:last-child{border-bottom:none}
-.jtime{color:var(--muted);white-space:nowrap}
-.jlevel{font-weight:700;font-size:10px;letter-spacing:.04em;color:var(--brand)}
-.jrow.level-warn .jlevel{color:var(--warn)}
-.jrow.level-error .jlevel{color:var(--bad)}
-.jsrc{color:var(--muted);word-break:break-word}
-.jmsg{color:var(--ink);word-break:break-word;white-space:pre-wrap;line-height:1.45}
-.jdet{display:block;color:var(--muted);font-size:10.5px;margin-top:2px;word-break:break-word}
-.journal-empty{color:var(--muted);padding:18px 14px;font-family:inherit}
-@media (max-width:760px){ .jrow{grid-template-columns:112px 44px 1fr} .jsrc{display:none} }
 
 .result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .verdict{font-size:19px;font-weight:800}
@@ -236,7 +223,6 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
   <div class="brand"><span class="logo"></span> rd-orchestrator <span class="tag">v1.1</span></div>
   <div class="top-right">
     <a class="pill link" href="#historyCard">История <b id="histCount">0</b></a>
-    <a class="pill link" href="#journalCard">Журнал <b id="journalCount">0</b></a>
     <div class="pill" id="health">проверка доступности…</div>
   </div>
 </header>
@@ -422,26 +408,6 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     <div class="hist-detail" id="historyDetail" hidden></div>
   </div>
 
-  <div class="card" id="journalCard">
-    <div class="panel-head">
-      <h2>Журнал системы</h2>
-      <div class="panel-tools">
-        <select class="tool-select" id="journalLevel" aria-label="Уровень журнала">
-          <option value="">Все уровни</option>
-          <option value="info">info</option>
-          <option value="warn">warn</option>
-          <option value="error">error</option>
-        </select>
-        <input class="tool-input" id="journalSearch" type="search" placeholder="Поиск по журналу…">
-        <button type="button" class="chip" id="journalRefresh">Обновить</button>
-        <a class="chip" id="journalDownloadLog" href="/api/journal/download?format=log" download>Скачать .log</a>
-        <a class="chip" id="journalDownloadJsonl" href="/api/journal/download?format=jsonl" download>JSONL</a>
-        <button type="button" class="chip danger" id="journalClear">Очистить журнал</button>
-      </div>
-    </div>
-    <div class="hint" id="journalHint">События сервера и конвейера: загрузки, задачи, кэш, фолбэк, перепроверка, отчёты. Ключи и тексты работ в журнал не попадают.</div>
-    <div class="journal" id="journalList"><div class="journal-empty">Записей пока нет.</div></div>
-  </div>
 </section>
 <div class="footer">rd-orchestrator v1.1 · нормоконтроль по РД КнАГУ 013-2016 + проверка логики · якоря в тексте · кэш и перепроверка · отчёты формируются локально</div>
 <script>
@@ -530,14 +496,13 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     fetch('/api/test-key', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({provider: state.provider, model: el('model').value.trim(), api_key: key})})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
-      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; refreshJournal(); })
-      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; refreshJournal(); });
+      .then(function(d){ res.className='keyres ok'; res.textContent='✓ ' + d.detail; })
+      .catch(function(e){ res.className='keyres bad'; res.textContent='✗ ' + e.message; });
   };
   el('clearCache').onclick = function(){
     fetch('/api/cache', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})
       .then(function(r){ return r.json(); }).then(function(d){
         refreshCache(); el('cacheStats').textContent += ' · очищено: ' + (d.cleared||0);
-        refreshJournal();
       }).catch(function(){});
   };
 
@@ -752,7 +717,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
 
     fetch('/api/check', {method:'POST', body: fd})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
-      .then(function(d){ state.jobId = d.job_id; refreshJournal(); poll(); })
+      .then(function(d){ state.jobId = d.job_id; poll(); })
       .catch(function(e){ finishError(e.message); });
   };
 
@@ -795,7 +760,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('jobElapsed').textContent = '· ' + dur.toFixed(1) + ' с';
     renderResult(j.result);
     refreshCache();
-    refreshHistory(); refreshJournal();
+    refreshHistory();
   }
   function finishError(msg){
     stopTimers();
@@ -806,7 +771,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('stage').textContent = 'Проверка не выполнена';
     setNode('report', 'error'); setBadge('report', 'ошибка', ''); setState('report', 'Проверка не выполнена');
     addLog('✗ Ошибка: ' + msg, 'error');
-    refreshHistory(); refreshJournal();
+    refreshHistory();
   }
   function showError(msg){
     el('progressCard').hidden = false; el('err').hidden = false; el('err').textContent = msg;
@@ -905,7 +870,6 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
 
   // --- история загрузок --------------------------------------------------------
   var hist = {entries:[], total:0, totalAll:0, openId:null};
-  var jrn = {entries:[], counts:{}, total:0, paused:false};
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
   function fmtTime(ts){
     if (!ts) return '—';
@@ -1037,64 +1001,11 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     if (!window.confirm('Удалить запись истории #' + id + '?')) return;
     fetch('/api/history/' + id, {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
       if (hist.openId === id) closeHistoryDetail();
-      refreshHistory(); refreshJournal();
+      refreshHistory();
     }).catch(function(){});
   }
 
-  // --- журнал системы ----------------------------------------------------------
-  function journalQuery(){
-    var p = '?limit=300';
-    var lvl = el('journalLevel').value || '';
-    var q = (el('journalSearch').value || '').trim();
-    if (lvl) p += '&level=' + encodeURIComponent(lvl);
-    if (q) p += '&q=' + encodeURIComponent(q);
-    return p;
-  }
-  function updateJournalDownloads(){
-    var lvl = el('journalLevel').value || '';
-    var q = (el('journalSearch').value || '').trim();
-    var extra = (lvl ? '&level=' + encodeURIComponent(lvl) : '') + (q ? '&q=' + encodeURIComponent(q) : '');
-    el('journalDownloadLog').href = '/api/journal/download?format=log' + extra;
-    el('journalDownloadJsonl').href = '/api/journal/download?format=jsonl' + extra;
-  }
-  function refreshJournal(){
-    if (!el('journalList') || jrn.paused) return;
-    fetch('/api/journal' + journalQuery()).then(function(r){ return r.json(); }).then(function(d){
-      if (!d || !d.ok) return;
-      jrn.entries = d.entries || [];
-      jrn.counts = d.counts || {};
-      jrn.total = d.total || 0;
-      renderJournal();
-      el('journalCount').textContent = jrn.total;
-    }).catch(function(){});
-  }
-  function renderJournal(){
-    var box = el('journalList');
-    var list = jrn.entries || [];
-    if (!list.length){
-      var filtered = !!((el('journalLevel').value || '') || (el('journalSearch').value || '').trim());
-      box.innerHTML = '<div class="journal-empty">' + (filtered ? 'Записей по фильтру нет.' : 'Записей пока нет.') + '</div>';
-      return;
-    }
-    var atBottom = (box.scrollTop + box.clientHeight >= box.scrollHeight - 24);
-    var html = '';
-    list.forEach(function(e){
-      var det = '';
-      if (e.details && typeof e.details === 'object'){
-        try { det = '<span class="jdet">' + esc(JSON.stringify(e.details)) + '</span>'; } catch (err) { det = ''; }
-      }
-      html += '<div class="jrow level-' + esc(e.level || 'info') + '">' +
-        '<span class="jtime">' + fmtTime(e.ts) + '</span>' +
-        '<span class="jlevel">' + esc(String(e.level || 'info').toUpperCase()) + '</span>' +
-        '<span class="jsrc">' + esc(e.source || '') + (e.event ? '/' + esc(e.event) : '') + '</span>' +
-        '<span class="jmsg">' + esc(e.message || '') + det + '</span>' +
-        '</div>';
-    });
-    box.innerHTML = html;
-    if (atBottom) box.scrollTop = box.scrollHeight;
-  }
-
-  function initHistoryJournal(){
+  function initHistory(){
     if (!el('historyBody')) return;
     var hTimer = null;
     el('historyRefresh').onclick = function(){ refreshHistory(); };
@@ -1106,29 +1017,13 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('historyClear').onclick = function(){
       if (!window.confirm('Очистить всю историю загрузок? Отчёты из истории тоже удалятся.')) return;
       fetch('/api/history', {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
-        closeHistoryDetail(); refreshHistory(); refreshJournal();
+        closeHistoryDetail(); refreshHistory();
       }).catch(function(){});
     };
-    var jTimer = null;
-    el('journalRefresh').onclick = function(){ refreshJournal(); };
-    el('journalLevel').onchange = function(){ updateJournalDownloads(); refreshJournal(); };
-    el('journalSearch').addEventListener('input', function(){
-      updateJournalDownloads();
-      if (jTimer) clearTimeout(jTimer);
-      jTimer = setTimeout(refreshJournal, 220);
-    });
-    el('journalClear').onclick = function(){
-      if (!window.confirm('Очистить журнал системы?')) return;
-      fetch('/api/journal', {method:'DELETE'}).then(function(r){ return r.json(); }).then(function(){
-        refreshJournal();
-      }).catch(function(){});
-    };
-    updateJournalDownloads();
-    refreshHistory(); refreshJournal();
-    setInterval(refreshJournal, 4000);
+    refreshHistory();
     setInterval(function(){ if (!state.running) refreshHistory(); }, 8000);
   }
-  initHistoryJournal();
+  initHistory();
 })();
 </script>
 </body></html>
