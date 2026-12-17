@@ -1,0 +1,20 @@
+{
+  "status": "pass_with_remarks",
+  "scores": {
+    "rd": 0.55,
+    "logic": 0.75,
+    "total": 0.65
+  },
+  "findings": [],
+  "partial": false,
+  "meta": {
+    "version": "v1.0",
+    "mode": "dry-run",
+    "threshold_used": 0.7,
+    "weights_used": {
+      "rd": 0.5,
+      "logic": 0.5
+    },
+    "report": "fixtures/report_mid.txt"
+  }
+}

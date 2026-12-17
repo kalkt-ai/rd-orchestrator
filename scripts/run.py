@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""rd-orchestrator: единственная точка входа (Этап 1 — правило агрегации D4).
+"""rd-orchestrator: единственная точка входа (Этап 3 — оркестратор, D4 в коде).
 
-v1.0 (dry-run): парсит аргументы, читает config.yaml, сводит вердикты двух
-агентов (РД, логика) по чистому правилу aggregate_verdict (D4) и печатает
-сводный вердикт по docs/schema.json (детерминированно, без LLM).
-Маршрутизация на реальных агентов, таймауты/ретраи, частичный результат —
-Этап 3 (scripts/orchestrate.py).
+v1.0 (dry-run): читает отчёт и config.yaml, гоняет конвейер
+`orchestrate. orchestrate` (усечение -> агенты РД/логика с таймаутом/ретраем ->
+агрегация D4) и печатает сводный вердикт по docs/schema.json.
 
 Запуск:  python scripts/run.py --report fixtures/report_good.txt [--config config.yaml]
 """
@@ -22,7 +20,7 @@ try:
 except ImportError:  # pragma: no cover — requirements.txt содержит pyyaml
     yaml = None  # type: ignore
 
-from aggregate import aggregate_verdict
+from orchestrate import orchestrate
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,32 +38,6 @@ def load_config(path: Path) -> dict:
         return yaml.safe_load(f)
 
 
-def build_result(config: dict, report: str | None, report_path: str) -> dict:
-    w = config["weights"]
-    dr = config["dry_run"]
-
-    verdict = aggregate_verdict(
-        dr["rd_status"], float(dr["rd_score"]),
-        dr["logic_status"], float(dr["logic_score"]),
-        weights=w, threshold=config["threshold"],
-    )
-
-    return {
-        "status": verdict["status"],
-        "scores": {"rd": float(dr["rd_score"]), "logic": float(dr["logic_score"]),
-                   "total": verdict["total"]},
-        "findings": [],
-        "partial": False,
-        "meta": {
-            "version": "v1.0",
-            "mode": config["mode"],
-            "threshold_used": config["threshold"],
-            "weights_used": {"rd": w["rd"], "logic": w["logic"]},
-            "report": report_path,
-        },
-    }
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="rd-orchestrator",
@@ -76,17 +48,14 @@ def main() -> int:
     args = parser.parse_args()
 
     config = load_config(Path(args.config))
-    report_text = None
-    if args.report:
-        rp = Path(args.report)
-        if rp.exists():
-            report_text = rp.read_text(encoding="utf-8")
-        else:
-            # Этап 5: фикстуры на месте; до 22.12 отсутствие файла не ломает
-            # smoke-тест на чистой копии.
-            print(f"note: report file not found (will exist at Stage 5): {rp}", file=sys.stderr)
+    report_text = ""
+    rp = Path(args.report)
+    if rp.exists():
+        report_text = rp.read_text(encoding="utf-8")
+    else:
+        print(f"note: report file not found: {rp}", file=sys.stderr)
 
-    result = build_result(config, report_text, args.report)
+    result = orchestrate(report_text, config, report_path=args.report)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

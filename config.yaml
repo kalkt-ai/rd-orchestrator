@@ -18,10 +18,6 @@ skills:
   checklist_rd: skills/checklist_rd.md
   criteria_logic: skills/criteria_logic.md
 
-# dry-run: какие вердикты возвращают агенты (до Этапа 5 — константы; на Этапе 5
-# заменяются на выборку из fixtures/golden_*.json по имени фикстуры)
 dry_run:
-  rd_status: pass
-  rd_score: 1.0
-  logic_status: pass
-  logic_score: 1.0
+  force_unavailable: []   # ["rd"] / ["logic"] — детерминированная эмуляция отказа агента (тесты Этапа 3)
+max_tokens_budget: 8000   # усечение текста (правило ~4 симв./токен, калибровка — Этап 6)
