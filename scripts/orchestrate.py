@@ -12,13 +12,16 @@ scripts/evaluate_corpus.py, docs/EVALUATION.md).
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from pathlib import Path
 
+import providers
 from aggregate import aggregate_verdict
 
 VALID_AGENT_NAMES = ("rd", "logic")
+CLOUD_PROVIDERS = ("cloud_ai", "cloud", "gigachat", "openai", "compatible")
 
 # --- усечение текста (роли/пункт 1 оркестратора) -------------------------------
 
@@ -210,12 +213,232 @@ def run_agent(agent_fn, name: str, text: str, config: dict) -> dict:
             "unavailable": True, "meta": {"reason": f"agent {name} unavailable"}}
 
 
-def orchestrate(report_text: str, config: dict, report_path: str = "") -> dict:
-    """Полный конвейер (v1.0): усечение -> два агента -> агрегация D4 -> вердикт по схеме."""
+# --- облачные агенты (GigaChat / OpenAI-совместимые) ---------------------------
+
+CODE_META = {
+    "RD-08": ("rd", 0.40, "critical"),
+    "RD-16": ("rd", 0.15, "major"),
+    "RD-20": ("rd", 0.15, "major"),
+    "RD-27": ("rd", 0.15, "major"),
+    "RD-30": ("rd", 0.15, "major"),
+    "LOG-01": ("logic", 0.25, "major"),
+    "LOG-04": ("logic", 0.25, "major"),
+    "LOG-08": ("logic", 0.25, "major"),
+    "LOG-09": ("logic", 0.25, "critical"),
+}
+
+SYSTEM_PROMPTS = {
+    "rd": (
+        "Ты — нормоконтролёр студенческих работ по РД ФГБОУ ВО «КнАГУ» 013-2016 "
+        "«Текстовые студенческие работы. Правила оформления».\n"
+        "Проверь текст отчёта по пунктам (код — вес, тяжесть):\n"
+        "- RD-08 — 0.40, critical: наличие обязательных структурных элементов "
+        "(Введение, Заключение, Список использованных источников).\n"
+        "- RD-16 — 0.15, major: заголовки без точки в конце.\n"
+        "- RD-20 — 0.15, major: нумерация разделов арабскими цифрами.\n"
+        "- RD-27 — 0.15, major: после формулы есть расшифровка символов со слова «где».\n"
+        "- RD-30 — 0.15, major: пробел между числом и единицей измерения (100 кВт, 40 °С).\n"
+        "Верни ТОЛЬКО JSON без пояснений и markdown:\n"
+        '{"status":"pass|fail","score":0.0,"items":[{"code":"RD-08","status":"ok|defect",'
+        '"severity":"critical|major|minor","message":"кратко","quote":"цитата до 200 символов",'
+        '"confidence":0.0}]}\n'
+        "Правило: status=fail только при critical-дефекте; иначе pass. "
+        "score = доля выполненных весов (0..1). Проверяй только то, что видно в тексте."
+    ),
+    "logic": (
+        "Ты — проверяющий логики студенческого отчёта (соответствие заданию и методичке).\n"
+        "Проверь текст по критериям (код — вес, тяжесть):\n"
+        "- LOG-01 — 0.25, major: цель работы сформулирована.\n"
+        "- LOG-04 — 0.25, major: нет бездоказательных утверждений "
+        "(«очевидно», «всем известно», «безусловно»).\n"
+        "- LOG-08 — 0.25, major: аргументация структурирована (нумерованные разделы).\n"
+        "- LOG-09 — 0.25, critical: заключение присутствует и не пустое.\n"
+        "Верни ТОЛЬКО JSON без пояснений и markdown:\n"
+        '{"status":"pass|fail","score":0.0,"items":[{"code":"LOG-01","status":"ok|defect",'
+        '"severity":"critical|major|minor","message":"кратко","quote":"цитата до 200 символов",'
+        '"confidence":0.0}]}\n'
+        "Правило: status=fail только при critical-дефекте; иначе pass. "
+        "score = доля выполненных весов (0..1)."
+    ),
+}
+
+
+def cloud_config(config: dict, api_key: str | None = None) -> dict:
+    """Собрать конфиг провайдера: ключ из аргумента -> config -> окружения."""
+    cloud = dict(config.get("cloud_ai") or {})
+    prov = str(config.get("provider") or "gigachat").strip().lower()
+    if prov in ("cloud_ai", "cloud"):
+        prov = str(cloud.get("provider") or "gigachat").strip().lower()
+    cloud["provider"] = prov
+    cloud["api_key"] = api_key or cloud.get("api_key") or os.getenv("CLOUD_AI_API_KEY", "")
+    if not cloud.get("model"):
+        cloud["model"] = "GigaChat" if prov.startswith("gigachat") else "gpt-4o-mini"
+    return cloud
+
+
+def normalize_cloud_verdict(agent: str, raw: str) -> dict:
+    """Привести JSON модели к внутреннему формату вердикта агента."""
+    data = providers.parse_json_object(raw)
+    items_in = data.get("items")
+    if not isinstance(items_in, list):
+        items_in = []
+
+    items = []
+    for it in items_in:
+        if not isinstance(it, dict):
+            continue
+        code = str(it.get("code") or "").strip().upper()
+        known = CODE_META.get(code)
+        st = str(it.get("status") or "").strip().lower()
+        ok = st in ("ok", "pass", "compliant", "yes", "true")
+        severity = str(it.get("severity") or (known[2] if known else "major")).strip().lower()
+        if severity not in ("critical", "major", "minor", "info"):
+            severity = "major"
+        try:
+            confidence = float(it.get("confidence", 0.7))
+        except (TypeError, ValueError):
+            confidence = 0.7
+        items.append({
+            "agent": agent,
+            "code": code or "MODEL-ITEM",
+            "status": "ok" if ok else "defect",
+            "severity": severity,
+            "weight": known[1] if known else 0.0,
+            "message": str(it.get("message") or ("выполнено" if ok else "замечание модели"))[:400],
+            "quote": str(it.get("quote") or "")[:200],
+            "confidence": round(max(0.0, min(1.0, confidence)), 2),
+        })
+
+    known_items = [it for it in items if it["code"] in CODE_META]
+    total_w = sum(CODE_META[it["code"]][1] for it in known_items)
+    ok_w = sum(CODE_META[it["code"]][1] for it in known_items if it["status"] == "ok")
+    score = data.get("score")
+    try:
+        score = float(score) if score is not None else (ok_w / total_w if total_w else 1.0)
+    except (TypeError, ValueError):
+        score = ok_w / total_w if total_w else 1.0
+    score = round(max(0.0, min(1.0, score)), 3)
+
+    # D7: fail агента только при critical-дефекте (сохраняет три уровня вердикта)
+    has_critical = any(it["status"] == "defect" and it["severity"] == "critical" for it in items)
+    status = "fail" if has_critical else "pass"
+
+    return {
+        "agent": agent,
+        "status": status,
+        "score": score,
+        "items": items,
+        "unavailable": False,
+        "meta": {"mode": "cloud_ai"},
+    }
+
+
+def _cloud_agent(name: str, text: str, cloud_cfg: dict) -> dict:
+    if not cloud_cfg.get("api_key"):
+        raise RuntimeError("не указан ключ API (введите ключ в настройках или задайте CLOUD_AI_API_KEY)")
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPTS[name]},
+        {"role": "user", "content": f"Текст отчёта:\n\n{text}"},
+    ]
+    raw = providers.chat(messages, cloud_cfg)
+    verdict = normalize_cloud_verdict(name, raw)
+    verdict["meta"] = {
+        "mode": "cloud_ai",
+        "provider": cloud_cfg.get("provider"),
+        "model": cloud_cfg.get("model"),
+    }
+    return verdict
+
+
+def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
+                       on_stage=None, api_key: str | None = None) -> dict:
+    truncated = truncate(report_text, int(config.get("max_tokens_budget", 8000)))
+    cloud_cfg = cloud_config(config, api_key)
+
+    errors: list[str] = []
+
+    def call(name: str, pct_from: int, pct_to: int) -> dict:
+        if on_stage:
+            on_stage(("Агент нормоконтроля (РД)" if name == "rd" else "Агент логики"), pct_from)
+        try:
+            verdict = _cloud_agent(name, truncated, cloud_cfg)
+        except Exception as exc:  # noqa: BLE001 — модель/сеть/ключ: оффлайн-фолбэк
+            errors.append(f"{name}: {exc}")
+            verdict = (agent_rd if name == "rd" else agent_logic)(truncated, config)
+            verdict.setdefault("meta", {})["fallback"] = True
+        if on_stage:
+            on_stage(("РД проверен" if name == "rd" else "Логика проверена"), pct_to)
+        return verdict
+
+    rd = call("rd", 10, 40)
+    logic = call("logic", 45, 70)
+
+    if on_stage:
+        on_stage("Агрегация вердиктов (D4)", 80)
+
+    verdict = aggregate_verdict(
+        rd["status"], float(rd["score"]), logic["status"], float(logic["score"]),
+        weights=config["weights"], threshold=config["threshold"],
+    )
+
+    findings = [it for ag in (rd, logic) for it in ag.get("items", []) if it["status"] == "defect"]
+    for name in ("rd", "logic"):
+        if any(e.startswith(f"{name}:") for e in errors):
+            findings.append({
+                "agent": name, "severity": "info", "code": "CLOUD_FALLBACK",
+                "message": "модель недоступна — применены оффлайн-эвристики",
+                "quote": "", "confidence": 0.0,
+            })
+    for ag in (rd, logic):
+        if ag.get("unavailable"):
+            findings.append({"agent": ag["agent"], "severity": "info",
+                             "code": "AGENT_UNAVAILABLE", "message": ag["meta"]["reason"],
+                             "quote": "", "confidence": 0.0})
+
+    if on_stage:
+        on_stage("Формирование вердикта", 90)
+
+    return {
+        "status": verdict["status"],
+        "scores": {"rd": float(rd["score"]), "logic": float(logic["score"]),
+                   "total": verdict["total"]},
+        "findings": findings,
+        "partial": bool(rd.get("unavailable") or logic.get("unavailable")),
+        "meta": {
+            "version": "v1.0",
+            "mode": "cloud_ai",
+            "provider": cloud_cfg.get("provider"),
+            "model": cloud_cfg.get("model"),
+            "threshold_used": config["threshold"],
+            "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
+            "report": report_path,
+            "cloud_errors": errors,
+        },
+    }
+
+
+def orchestrate(report_text: str, config: dict, report_path: str = "",
+                on_stage=None, api_key: str | None = None) -> dict:
+    """Полный конвейер: усечение -> два агента -> агрегация D4 -> вердикт по схеме.
+
+    provider=dry-run: детерминированные оффлайн-агенты (ключи не нужны).
+    provider=cloud_ai/gigachat/openai: агенты вызывают модель; при сбое модели —
+    оффлайн-фолбэк с замечанием CLOUD_FALLBACK (результат не теряется).
+    """
+    provider = str(config.get("provider") or "dry-run").strip().lower()
+    if provider in CLOUD_PROVIDERS:
+        return _orchestrate_cloud(report_text, config, report_path, on_stage, api_key)
+
     truncated = truncate(report_text, int(config.get("max_tokens_budget", 8000)))
 
+    if on_stage:
+        on_stage("Агент нормоконтроля (РД)", 10)
     rd = run_agent(agent_rd, "rd", truncated, config)
+    if on_stage:
+        on_stage("Агент логики", 45)
     logic = run_agent(agent_logic, "logic", truncated, config)
+    if on_stage:
+        on_stage("Агрегация вердиктов (D4)", 80)
 
     verdict = aggregate_verdict(
         rd["status"], float(rd["score"]), logic["status"], float(logic["score"]),
@@ -228,6 +451,9 @@ def orchestrate(report_text: str, config: dict, report_path: str = "") -> dict:
             findings.append({"agent": ag["agent"], "severity": "info",
                              "code": "AGENT_UNAVAILABLE", "message": ag["meta"]["reason"],
                              "quote": "", "confidence": 0.0})
+
+    if on_stage:
+        on_stage("Формирование вердикта", 90)
 
     return {
         "status": verdict["status"],

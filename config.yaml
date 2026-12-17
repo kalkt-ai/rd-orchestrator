@@ -1,11 +1,22 @@
-# Конфигурация оркестратора (v1.0, dry-run — решение D3).
-# Реальный провайдер подключается после 25.12; базой ключи не требуются.
+# Конфигурация rd-orchestrator (v1.0).
+# Провайдер моделей: dry-run (оффлайн, без ключей) | cloud_ai | gigachat | openai.
+# Ключ API вводится в веб-форме или задаётся переменной CLOUD_AI_API_KEY;
+# в репозитории ключи не хранятся.
 
-provider: dry-run          # dry-run | openai | ... (любая среда из разрешённых куратором)
+provider: dry-run          # dry-run | gigachat | cloud_ai | openai
 mode: dry-run
-timeout_sec: 30            # таймаут на агента (роли/оркестратор, п.3)
-retries: 1                 # повторных попыток на агента
-max_tokens_budget: 8000    # бюджет на отчёт (усечение текста, правило ~4 симв./токен)
+
+cloud_ai:
+  provider: gigachat       # gigachat | openai (OpenAI-совместимый)
+  api_key: ""              # пусто: ключ вводится в GUI или берётся из CLOUD_AI_API_KEY
+  model: "GigaChat"        # GigaChat / GigaChat-Pro / GigaChat-Max | gpt-4o-mini ...
+  base_url: ""             # опционально: свой эндпоинт
+  timeout_sec: 60          # таймаут запроса к модели
+  max_tokens: 4096         # лимит токенов на ответ
+
+timeout_sec: 30            # таймаут на агента (dry-run)
+retries: 1                 # повторных попыток на агента (dry-run)
+max_tokens_budget: 8000    # бюджет текста отчёта (~4 симв./токен, усечение)
 
 # Правило агрегации D4
 threshold: 0.7             # >= порога и нет critical -> pass
@@ -19,5 +30,4 @@ skills:
   criteria_logic: skills/criteria_logic.md
 
 dry_run:
-  force_unavailable: []   # ["rd"] / ["logic"] — детерминированная эмуляция отказа агента (тесты Этапа 3)
-max_tokens_budget: 8000   # усечение текста (правило ~4 симв./токен, калибровка — Этап 6)
+  force_unavailable: []    # ["rd"] / ["logic"] — эмуляция отказа агента (тесты)

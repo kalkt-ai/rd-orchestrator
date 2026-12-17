@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""rd-orchestrator: единственная точка входа (Этап 4 — run.py как единый вход).
+"""rd-orchestrator: единая точка входа (CLI).
 
-v1.0 (dry-run): читает отчёт и config.yaml, гоняет конвейер
-`orchestrate.orchestrate` (усечение -> агенты РД/логика с таймаутом/ретраем ->
-агрегация D4) и печатает сводный вердикт по docs/schema.json.
+v1.0: читает отчёт и config.yaml, гоняет конвейер `orchestrate.orchestrate`
+(усечение -> агенты РД/логика -> агрегация D4) и печатает вердикт по
+docs/schema.json. Провайдер моделей выбирается флагом --provider (dry-run по
+умолчанию) или секцией config.yaml; ключ — флагом --api-key или CLOUD_AI_API_KEY.
 
-Запуск (README, «Установка и запуск»):
-  pip install -r requirements.txt
-  python scripts/run.py --report fixtures/report_good.txt [--config config.yaml]
-  python scripts/gen_corpus.py --all        # корпус 20 отчётов + golden + EVALUATION.md
-  bash scripts/test.sh                      # 34 passed (pytest) — чистая копия без ключей
+Запуск:
+  python scripts/run.py --report fixtures/report_good.txt
+  python scripts/run.py --report work.pdf --provider gigachat --api-key <ключ>
+  python scripts/run.py --report work.docx --provider gigachat --pdf out.pdf
 
-Ошибка конфига/отсутствия pyyaml -> exit 2; отсутствие файла отчёта не ломает
-прогон (note в stderr, exit 0) — безопасно на чистой копии до фикстур Этапа 5.
-Этап 4: это и есть задокументированный единственный вход (README секция).
+Веб-интерфейс: python scripts/gui.py (http://127.0.0.1:8080)
 """
 
 from __future__ import annotations
@@ -28,6 +26,7 @@ try:
 except ImportError:  # pragma: no cover — requirements.txt содержит pyyaml
     yaml = None  # type: ignore
 
+from extract_text import extract_text
 from orchestrate import orchestrate
 
 
@@ -46,25 +45,54 @@ def load_config(path: Path) -> dict:
         return yaml.safe_load(f)
 
 
+def read_report(path: Path) -> tuple[str, str]:
+    """Прочитать отчёт: txt — напрямую, pdf/docx — через экстрактор."""
+    if path.suffix.lower() in (".pdf", ".docx", ".doc"):
+        extracted = extract_text(path)
+        if "error" in extracted:
+            print(f"error: {extracted['error']}", file=sys.stderr)
+            sys.exit(2)
+        return extracted.get("text", ""), str(path)
+    return path.read_text(encoding="utf-8"), str(path)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="rd-orchestrator",
-        description="Мультиагентный оркестратор проверки отчётов (РД + логика). v1.0 dry-run.",
+        description="Мультиагентный оркестратор проверки отчётов (РД + логика). v1.0.",
     )
-    parser.add_argument("--report", required=True, help="путь к отчёту (.txt)")
+    parser.add_argument("--report", required=True, help="путь к отчёту (.txt/.pdf/.docx)")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="путь к config.yaml")
+    parser.add_argument("--provider", default=None,
+                        choices=["dry-run", "gigachat", "cloud_ai", "openai"],
+                        help="провайдер моделей (по умолчанию из config.yaml)")
+    parser.add_argument("--model", default=None, help="модель провайдера")
+    parser.add_argument("--api-key", default=None, help="ключ API (или CLOUD_AI_API_KEY)")
+    parser.add_argument("--pdf", default=None, help="сохранить PDF-отчёт по указанному пути")
     args = parser.parse_args()
 
     config = load_config(Path(args.config))
-    report_text = ""
-    rp = Path(args.report)
-    if rp.exists():
-        report_text = rp.read_text(encoding="utf-8")
-    else:
-        print(f"note: report file not found: {rp}", file=sys.stderr)
+    if args.provider:
+        config["provider"] = args.provider
+    if args.model:
+        config.setdefault("cloud_ai", {})["model"] = args.model
 
-    result = orchestrate(report_text, config, report_path=args.report)
+    report_path = Path(args.report)
+    if report_path.exists():
+        report_text, report_name = read_report(report_path)
+    else:
+        print(f"note: report file not found: {report_path}", file=sys.stderr)
+        report_text, report_name = "", args.report
+
+    result = orchestrate(report_text, config, report_path=report_name, api_key=args.api_key)
     print(json.dumps(result, ensure_ascii=False, indent=2))
+
+    if args.pdf:
+        from report_pdf import build_pdf
+        provider = str(config.get("provider") or "dry-run")
+        model = str((config.get("cloud_ai") or {}).get("model", ""))
+        out = build_pdf(result, args.pdf, report_name, provider, model)
+        print(f"PDF: {out}", file=sys.stderr)
     return 0
 
 
