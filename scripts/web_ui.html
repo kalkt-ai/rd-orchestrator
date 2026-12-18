@@ -62,6 +62,11 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:12px;border:1px sol
 .check b{display:block;font-weight:600}
 .check small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;line-height:1.4}
 .cache-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.rules-drop{border:2px dashed var(--line);border-radius:12px;padding:14px 12px;text-align:center;transition:.18s;background:linear-gradient(180deg, rgba(59,91,219,.03), transparent);cursor:pointer}
+.rules-drop.drag{border-color:var(--brand);background:rgba(59,91,219,.08)}
+.rules-drop.has{border-color:var(--ok);background:rgba(15,123,63,.05);cursor:default}
+.rules-drop .file-name{margin:6px 0 0}
+.rules-drop .chip{margin-top:8px}
 .cta{width:100%;padding:16px;border:none;border-radius:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;
   background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 26px rgba(59,91,219,.35);transition:.18s}
 .cta:hover{transform:translateY(-1px)} .cta:disabled{opacity:.55;cursor:not-allowed;transform:none}
@@ -266,7 +271,19 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     </div>
 
     <div class="card">
-      <h2>3 · Опции проверки</h2>
+      <h2>3 · Правила логики</h2>
+      <div class="rules-drop" id="rulesDrop">
+        <input type="file" id="rulesFile" hidden accept=".md,.txt,.markdown">
+        <div><b id="rulesTitle">Файл правил для агента логики</b></div>
+        <div class="hint">Перетащите .md / .txt или <button type="button" class="link" id="rulesPick">выберите файл</button> · необязательно</div>
+        <div class="file-name" id="rulesName"></div>
+        <button type="button" class="chip" id="rulesClear" hidden>Сбросить правила</button>
+      </div>
+      <div class="hint" id="rulesHint" style="margin-top:8px">По умолчанию — skills/criteria_logic.md. Формат: таблица «| Код | Критерий | Severity | Вес |». С файлом логика проверяется по вашим критериям (в dry-run оффлайн доступны LOG-01/04/08/09, остальные — через модель).</div>
+    </div>
+
+    <div class="card">
+      <h2>4 · Опции проверки</h2>
       <label class="check"><input type="checkbox" id="recheck">
         <span><b>Перепроверка замечаний моделью</b>
         <small>Второй проход: модель подтверждает или снимает каждое замечание, балл пересчитывается. Медленнее, но меньше ложных срабатываний.</small></span>
@@ -414,7 +431,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
 (function(){
   var state = {file:null, text:'', provider:'dry-run', models:{}, running:false, jobId:null, timer:null,
                seenEvents:0, replaying:false, startedAt:0, elapsedTimer:null, agents:{}, errors:{},
-               origin:'text'};
+               origin:'text', rulesFile:null, rulesMaxBytes:65536};
   var el = function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
   function setHealth(txt, ok){ el('health').textContent = txt; el('health').style.color = ok ? '' : 'var(--warn)'; }
@@ -448,6 +465,12 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     if (d.recheck_default) el('recheck').checked = true;
     if (d.cache_enabled_default === false) el('useCache').checked = false;
     if (d.server_key) el('keyHint').textContent = 'Ключ уже задан на сервере (CLOUD_AI_API_KEY). Можно оставить поле пустым.';
+    if (d.logic_rules){
+      state.rulesMaxBytes = d.logic_rules.max_bytes || 65536;
+      var dflt = d.logic_rules.default || {};
+      if (dflt.criteria) el('rulesHint').textContent = 'По умолчанию — ' + (dflt.file || 'skills/criteria_logic.md') +
+        ' (' + dflt.criteria + ' критериев). Формат: таблица «| Код | Критерий | Severity | Вес |». С файлом логика проверяется по вашим критериям (в dry-run оффлайн доступны LOG-01/04/08/09, остальные — через модель).';
+    }
   });
 
   function selectProvider(id){
@@ -523,6 +546,65 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     el('text').value = ''; state.text = '';
   }
   el('text').addEventListener('input', function(){ state.origin = 'text'; });
+
+  // файл правил для агента логики
+  var rulesDrop = el('rulesDrop'), rulesInput = el('rulesFile');
+  var RULES_HINT_DEFAULT = el('rulesHint').textContent;
+  function fmtBytes(n){ return n < 1024 ? n + ' Б' : (Math.round(n / 102.4) / 10) + ' КБ'; }
+  function clearRulesFile(){
+    state.rulesFile = null;
+    if (rulesInput) rulesInput.value = '';
+    el('rulesName').textContent = '';
+    el('rulesDrop').classList.remove('has', 'drag');
+    el('rulesClear').hidden = true;
+  }
+  function setRulesFile(f){
+    if (!f) return;
+    var name = f.name || 'logic_rules.md';
+    var ext = (name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+    if (ext && ext !== '.md' && ext !== '.txt' && ext !== '.markdown'){
+      clearRulesFile();
+      el('rulesHint').style.color = 'var(--bad)';
+      el('rulesHint').textContent = 'Формат файла правил: только .md или .txt (выбран ' + name + ').';
+      return;
+    }
+    if (f.size > (state.rulesMaxBytes || 65536)){
+      clearRulesFile();
+      el('rulesHint').style.color = 'var(--bad)';
+      el('rulesHint').textContent = 'Файл правил больше ' + Math.round((state.rulesMaxBytes || 65536) / 1024) +
+        ' КБ (выбран ' + fmtBytes(f.size) + ').';
+      return;
+    }
+    if (!f.size){
+      clearRulesFile();
+      el('rulesHint').style.color = 'var(--bad)';
+      el('rulesHint').textContent = 'Файл правил пуст — нужна таблица критериев.';
+      return;
+    }
+    state.rulesFile = f;
+    el('rulesName').textContent = name + ' · ' + fmtBytes(f.size);
+    el('rulesDrop').classList.add('has');
+    el('rulesClear').hidden = false;
+    el('rulesHint').style.color = '';
+    el('rulesHint').textContent = 'Будут применены ваши критерии из файла «' + name + '» (вместо встроенных).';
+  }
+  el('rulesPick').onclick = function(e){ e.preventDefault(); rulesInput.click(); };
+  rulesDrop.addEventListener('click', function(e){
+    if (e.target === rulesDrop || e.target.id === 'rulesTitle') rulesInput.click();
+  });
+  rulesDrop.addEventListener('dragover', function(e){ e.preventDefault(); rulesDrop.classList.add('drag'); });
+  rulesDrop.addEventListener('dragleave', function(){ rulesDrop.classList.remove('drag'); });
+  rulesDrop.addEventListener('drop', function(e){
+    e.preventDefault(); rulesDrop.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files.length) setRulesFile(e.dataTransfer.files[0]);
+  });
+  rulesInput.addEventListener('change', function(){ if (rulesInput.files.length) setRulesFile(rulesInput.files[0]); });
+  el('rulesClear').onclick = function(e){
+    e.preventDefault(); e.stopPropagation();
+    clearRulesFile();
+    el('rulesHint').style.color = '';
+    el('rulesHint').textContent = RULES_HINT_DEFAULT;
+  };
 
   // пресеты
   Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function(b){
@@ -697,6 +779,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     fd.append('recheck', el('recheck').checked ? '1' : '0');
     fd.append('use_cache', el('useCache').checked ? '1' : '0');
     fd.append('source', state.file ? 'file' : (state.origin || 'text'));
+    if (state.rulesFile) fd.append('logic_rules', state.rulesFile, state.rulesFile.name);
 
     state.running = true; state.jobId = null; state.seenEvents = 0; state.replaying = false;
     state.startedAt = Date.now();
@@ -713,7 +796,8 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     }, 200);
     addLog('Оркестратор: задача отправлена, провайдер ' + state.provider +
            (el('recheck').checked ? ', перепроверка вкл.' : '') +
-           (el('useCache').checked ? ', кэш вкл.' : ', кэш выкл.'), '');
+           (el('useCache').checked ? ', кэш вкл.' : ', кэш выкл.') +
+           (state.rulesFile ? ', свои правила логики: ' + state.rulesFile.name : ''), '');
 
     fetch('/api/check', {method:'POST', body: fd})
       .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
@@ -816,6 +900,8 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     if (r.partial) badges += '<span class="rbadge warn">частичный результат</span>';
     if (m.cache_hits) badges += '<span class="rbadge cache">⚡ из кэша: ' + esc(m.cache_hits) + '</span>';
     if (m.recheck_used) badges += '<span class="rbadge ok">↻ перепроверка выполнена</span>';
+    var lr = m.logic_rules || {};
+    if (lr.mode === 'custom') badges += '<span class="rbadge ok">🧩 свои правила логики: ' + esc(lr.criteria || 0) + '</span>';
     if ((m.cloud_errors||[]).length) badges += '<span class="rbadge warn">фолбэк: ' + esc((m.cloud_errors||[]).length) + '</span>';
     el('resultBadges').innerHTML = badges;
     var s = r.scores || {};
@@ -835,7 +921,7 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
         total++;
         var rule = it.rule || {};
         rows += '<tr><td class="mono">' + esc(it.code) + '</td><td>' + esc(agent) + '</td>' +
-          '<td class="st-' + esc(it.status) + '">' + (it.status === 'ok' ? 'выполнено' : 'нарушение') + '</td>' +
+          '<td class="st-' + esc(it.status) + '">' + (it.status === 'ok' ? 'выполнено' : (it.status === 'not_applicable' ? 'не применимо' : 'нарушение')) + '</td>' +
           '<td>' + (rule.clause ? 'п. ' + esc(rule.clause) : '—') + '</td>' +
           '<td>' + esc(it.message || '') + '</td></tr>';
       });
@@ -856,6 +942,8 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
     var extra = '';
     if (m.cache_hits) extra += ' · из кэша: ' + esc(m.cache_hits);
     if (m.recheck_used) extra += ' · перепроверка: вкл.';
+    if (lr.mode === 'custom') extra += ' · правила логики: ' + esc(lr.name || 'файл') + ' (' + esc(lr.criteria || 0) +
+      ' крит.' + (lr.sha256 ? ', sha ' + esc(String(lr.sha256).slice(0, 8)) : '') + ')';
     el('meta').innerHTML = 'Провайдер: <b>'+esc(payload.provider||m.provider||m.mode)+'</b> · модель: <b>'+
       esc(payload.model||m.model||'—')+'</b> · порог: '+esc(m.threshold_used)+' · веса: rd '+esc(w.rd)+
       ' / logic '+esc(w.logic)+esc(extra)+'<br>Файл: '+esc(payload.file||m.report||'—')+' · символов: '+esc(m.text_chars != null ? m.text_chars : '—')+
@@ -928,7 +1016,8 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
       var name = esc(e.file_name || '—');
       var src = e.source ? '<div class="hsub">' + esc(e.source) + (e.file_size != null ? ' · ' + esc(e.file_size) + ' Б' : '') + '</div>' : '';
       var prov = esc(e.provider || '—') + (e.model ? '<div class="hsub">' + esc(e.model) + '</div>' : '') +
-        '<div class="hsub">' + (e.recheck ? 'перепроверка вкл.' : 'без перепроверки') + ' · ' + (e.use_cache ? 'кэш вкл.' : 'кэш выкл.') + '</div>';
+        '<div class="hsub">' + (e.recheck ? 'перепроверка вкл.' : 'без перепроверки') + ' · ' + (e.use_cache ? 'кэш вкл.' : 'кэш выкл.') + '</div>' +
+        (e.logic_rules_name ? '<div class="hsub">правила логики: ' + esc(e.logic_rules_name) + ' (' + esc(e.logic_rules_count || 0) + ')</div>' : '');
       var scores = 'РД ' + fmtNum(sc.rd) + ' / лог. ' + fmtNum(sc.logic) + '<div class="hsub">итог ' + fmtNum(sc.total) + '</div>';
       var fnd = e.findings_count ? (esc(e.findings_count) + ' <span class="hsub">(кр. ' + esc(sv.critical||0) + ', сущ. ' + esc(sv.major||0) + ', незн. ' + esc(sv.minor||0) + ')</span>') : '0';
       var actions = '';
@@ -987,7 +1076,9 @@ th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.
           (e.text_chars != null ? ' · символов: <b>' + esc(e.text_chars) + '</b>' : '') + '<br>' +
           'Баллы: РД <b>' + fmtNum(sc.rd) + '</b> · логика <b>' + fmtNum(sc.logic) + '</b> · итог <b>' + fmtNum(sc.total) + '</b>' +
           ' · замечаний: <b>' + esc(e.findings_count || 0) + '</b> · попаданий в кэш: <b>' + esc(e.cache_hits || 0) + '</b>' +
-          (e.error ? '<br><span class="herror">Ошибка: ' + esc(e.error) + '</span>' : '') + '<br>' +
+          (e.error ? '<br><span class="herror">Ошибка: ' + esc(e.error) + '</span>' : '') +
+          (e.logic_rules_name ? '<br>Правила логики: <b>' + esc(e.logic_rules_name) + '</b> · критериев: <b>' + esc(e.logic_rules_count || 0) + '</b>' +
+            (e.logic_rules_sha256 ? ' · sha256: <span class="mono">' + esc(String(e.logic_rules_sha256).slice(0, 12)) + '…</span>' : '') : '') + '<br>' +
           'Исходный текст работы в истории не хранится; сохранён только результат для повторной выгрузки отчёта.' +
           ((e.status !== 'error' && e.has_report) ? ' <a class="mini" href="/api/history/' + e.id + '/report.pdf" target="_blank" rel="noopener">PDF</a> <a class="mini" href="/api/history/' + e.id + '/report.json" target="_blank" rel="noopener">JSON</a> <a class="mini" href="/api/history/' + e.id + '/report.html" target="_blank" rel="noopener">HTML</a>' : '') +
         '</div>' +

@@ -236,6 +236,60 @@
   (временная БД в `tmp_path` для каждого теста; рабочая `logs/history.db`
   тестами не трогается).
 
+## D17 — Свои правила для агента логики (18.12, реализовано)
+
+- `scripts/logic_rules.py`: загрузка пользовательского файла правил логики
+  (`.md` / `.txt` / `.markdown`, UTF-8, можно с BOM; до 64 КБ, до 100
+  критериев). Формат — Markdown-таблица как в `skills/criteria_logic.md`:
+  `| Код | Критерий | Severity | Вес |`; код `XXX-NN` (нормализуется к
+  верхнему регистру, тире `-`/`–`/`—`), тяжесть `critical|major|minor|info`
+  (по умолчанию `major`), вес ≥ 0 (по умолчанию `1.0`, десятичная запятая
+  допускается); строки-заголовки и прочий текст игнорируются. Ошибки
+  (`RulesError`, русские сообщения): пустой файл, нет критериев, пустой
+  критерий, дубль кода, отрицательный вес, сумма весов ≤ 0, слишком большой
+  файл/много критериев, не UTF-8, недопустимое расширение.
+- Структура правил: `{name, sha256, rules: {code: {code, criterion, severity,
+  weight}}, codes, count, total_weight}`; в историю/метаданные попадает только
+  `summary` (`name`, `sha256`, `criteria`, `mode`) и список кодов — текст
+  правил в результат и `logs/history.db` не пишется; имя файла маскируется
+  `redact()`.
+- `scripts/orchestrate.py`: при `config["logic_rules"]` (загруженные правила):
+  - **dry-run**: `agent_logic` считает известные эвристики (LOG-01 `goal`,
+    LOG-09 `conclusion_nonempty`, LOG-08 `numbered_sections`, LOG-04
+    `no_baseless`) с весами и тяжестями из файла; неизвестные коды →
+    `status: "not_applicable"` (риск: «оффлайн-режим: критерий проверяется
+    только моделью»), в знаменатель балла не входят; `fail` только при
+    critical-дефекте; `meta.criteria_version="custom"`, `meta.logic_rules`
+    (сводка + `evaluated`, `offline_skipped`).
+  - **облако**: системный промпт агента логики строится из файла
+    (коды/критерии/веса/тяжести, до 500 символов на критерий); ответ
+    нормализуется с `code_meta` пользовательских правил и
+    `force_severity=True` (тяжесть дефекта берётся из файла, а не из ответа
+    модели); неизвестные коды получают вес 0 и не влияют на балл; перепроверка
+    (`recheck_cloud_verdict`) пересчитывает балл по весам правил. Ключ кэша уже
+    включает сообщения (промпт), поэтому смена правил меняет ключ.
+  - в `meta` верхнего уровня добавляется `logic_rules` **только** при
+    загруженных правилах; без файла поведение и `meta` (golden) не меняются.
+- `scripts/gui.py`: `POST /api/check` принимает файл правил в
+  `multipart/form-data` (поле `logic_rules`), а также текст в
+  `logic_rules_text`/`logic_rules` + имя в `logic_rules_name` для urlencoded;
+  `RulesError` → HTTP 400 с сообщением, запись истории не создаётся; правила
+  передаются в `make_job` → `config["logic_rules"]`. `GET /api/config` отдаёт
+  `logic_rules` (файл по умолчанию, число критериев и sha256, форматы, лимиты).
+- `scripts/history.py`: колонки `logic_rules_name`, `logic_rules_sha`,
+  `logic_rules_count` (миграция старой БД через `ALTER TABLE ... ADD COLUMN`);
+  `add_history`/`finish_history`/`_history_entry` и поиск `q` учитывают правила;
+  в JSON-ответе — `logic_rules_name`, `logic_rules_sha256`, `logic_rules_count`.
+- `scripts/web_ui.html`: карточка «3 · Правила логики» (drag&drop / выбор файла
+  `.md`/`.txt`, подсказка про `skills/criteria_logic.md` и лимит 64 КБ, кнопка
+  «Сбросить правила»); файл уходит в `FormData` как `logic_rules`; бейдж
+  «свои правила логики» в результате и строка в истории/деталях.
+- `scripts/run.py`: флаг `--logic-rules <файл>` (ошибка файла → код 2).
+- Тесты: `tests/test_logic_rules.py` (парсер/валидация, dry-run с весами и
+  `not_applicable`, облачный промпт/нормализация/кэш/перепроверка/фолбэк,
+  GUI multipart и urlencoded, HTTP 400 без записи в истории, CLI, миграция
+  старой БД, разметка SPA и уникальность `id`).
+
 ## Открытые вопросы (для куратора)
 
 1. Какая площадка для remote: GitHub или GitVerse; имя репозитория и доступы.

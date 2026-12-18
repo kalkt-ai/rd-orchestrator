@@ -43,7 +43,7 @@ def test_presentation_artifacts_consistent():
         "правило D4",
         "RD-27",
         "pass_with_remarks",
-        "110 тестов",
+        "132 теста",
         "github.com/kalkt-ai/rd-orchestrator",
     ):
         assert needle in all_text, needle

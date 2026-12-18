@@ -36,6 +36,7 @@ import yaml
 from extract_text import extract_text
 from history import HistoryStore
 from jobs import JobQueue
+import logic_rules as logic_rules_mod
 from orchestrate import LLM_CACHE, orchestrate
 from providers import CLOUDRU_BASE_URL, check_key, looks_like_cloudru_key, models_for, provider_choices
 from report_pdf import build_pdf, report_html, report_json
@@ -149,8 +150,13 @@ def truthy(value: str, default: bool = False) -> bool:
 
 def make_job(body_text: str, upload_path: str | None, file_name: str,
              provider: str, model: str, api_key: str,
-             recheck: bool = False, use_cache: bool = True):
-    """Собрать функцию задачи: извлечение -> оркестратор (события) -> отчёт."""
+             recheck: bool = False, use_cache: bool = True,
+             logic_rules: dict | None = None):
+    """Собрать функцию задачи: извлечение -> оркестратор (события) -> отчёт.
+
+    `logic_rules` — разобранный пользовательский файл правил для агента логики
+    (или None — встроенные критерии).
+    """
 
     def job(progress):
         emit = getattr(progress, "emit", None) or (lambda *a, **k: None)
@@ -197,6 +203,8 @@ def make_job(body_text: str, upload_path: str | None, file_name: str,
         cache_cfg = dict(cfg.get("cache") or {}) if isinstance(cfg.get("cache"), dict) else {}
         cache_cfg["enabled"] = bool(use_cache)
         cfg["cache"] = cache_cfg
+        if logic_rules:
+            cfg["logic_rules"] = logic_rules
 
         def stage(label, pct):
             progress(label, 10 + int(pct * 0.8))
@@ -309,6 +317,12 @@ class Handler(BaseHTTPRequestHandler):
                 "recheck_default": bool(cfg.get("recheck", False)),
                 "cache_enabled_default": bool(cache_cfg.get("enabled", True)),
                 "cache": LLM_CACHE.stats(),
+                "logic_rules": {
+                    "default": logic_rules_mod.default_summary(),
+                    "formats": [".md", ".txt"],
+                    "max_bytes": logic_rules_mod.MAX_RULES_BYTES,
+                    "max_criteria": logic_rules_mod.MAX_CRITERIA,
+                },
             })
             return
         if path.startswith("/api/preset/"):
@@ -455,6 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             source = "text"
             file_size: int | None = None
+            logic_rules_info: dict | None = None
             if "multipart/form-data" in ctype:
                 fields = parse_multipart(raw, ctype)
                 text = text_field(fields, "text")
@@ -476,6 +491,23 @@ class Handler(BaseHTTPRequestHandler):
                     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
                         tmp.write(upload[1])
                         upload_path = tmp.name
+                # пользовательский файл правил для агента логики (необязательно)
+                rules_field = fields.get("logic_rules")
+                rules_name = text_field(fields, "logic_rules_name") or "logic_rules.md"
+                if rules_field and rules_field[0] is not None:
+                    logic_rules_info = logic_rules_mod.load_rules_bytes(
+                        rules_field[1], rules_field[0] or rules_name)
+                elif rules_field and rules_field[1]:
+                    try:
+                        rules_text = rules_field[1].decode("utf-8-sig")
+                    except UnicodeDecodeError:
+                        raise logic_rules_mod.RulesError(
+                            "файл правил должен быть в кодировке UTF-8") from None
+                    logic_rules_info = logic_rules_mod.load_rules_text(rules_text, rules_name)
+                else:
+                    rules_text = text_field(fields, "logic_rules_text")
+                    if rules_text.strip():
+                        logic_rules_info = logic_rules_mod.load_rules_text(rules_text, rules_name)
             else:
                 qs = urllib.parse.parse_qs(raw.decode("utf-8", "replace"))
                 text = qs.get("text", [""])[0]
@@ -486,6 +518,10 @@ class Handler(BaseHTTPRequestHandler):
                 use_cache = truthy(qs.get("use_cache", ["1"])[0], default=True)
                 source = (qs.get("source", [""])[0] or "").strip()[:40] or None
                 file_name, upload_path = "", None
+                raw_rules = qs.get("logic_rules", [""])[0]
+                if raw_rules.strip():
+                    rules_name = qs.get("logic_rules_name", ["logic_rules.md"])[0] or "logic_rules.md"
+                    logic_rules_info = logic_rules_mod.load_rules_text(raw_rules, rules_name)
 
             if not source:
                 source = "file" if upload_path else "text"
@@ -510,6 +546,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     display_name = "Вставленный текст"
             text_source_chars = len(text) if (not upload_path and text) else None
+            rules_summary = logic_rules_mod.summary(logic_rules_info)
 
             history_id: int | None = None
             try:
@@ -518,12 +555,16 @@ class Handler(BaseHTTPRequestHandler):
                     file_size=file_size, provider=provider, model=model,
                     recheck=recheck, use_cache=use_cache,
                     text_chars=text_source_chars,
+                    logic_rules_name=rules_summary["name"],
+                    logic_rules_sha=rules_summary["sha256"],
+                    logic_rules_count=rules_summary["criteria"],
                 )
             except Exception:  # noqa: BLE001 — история не должна блокировать проверку
                 history_id = None
 
             job_fn = make_job(text, upload_path, file_name, provider, model, api_key,
-                              recheck=recheck, use_cache=use_cache)
+                              recheck=recheck, use_cache=use_cache,
+                              logic_rules=logic_rules_info)
 
             def tracked(progress, _job_fn=job_fn, _history_id=history_id):
                 if _history_id is not None:
@@ -554,9 +595,12 @@ class Handler(BaseHTTPRequestHandler):
 
             submitted_id = QUEUE.submit(tracked, meta={"file": file_name, "provider": provider,
                                                        "recheck": recheck, "use_cache": use_cache,
+                                                       "logic_rules": rules_summary["name"],
                                                        "history_id": history_id},
                                         job_id=job_id)
             self._json(200, {"job_id": submitted_id, "history_id": history_id})
+        except logic_rules_mod.RulesError as exc:
+            self._json(400, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             self._json(500, {"error": str(exc)})
 

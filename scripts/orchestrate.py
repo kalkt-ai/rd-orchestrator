@@ -28,6 +28,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+import logic_rules as logic_rules_mod
 import providers
 import rd_rules
 from aggregate import aggregate_verdict
@@ -177,13 +178,21 @@ def agent_rd(text: str, config: dict) -> dict:
             "meta": {"checklist_version": "v1.1", "mode": "dry-run"}}
 
 
-def agent_logic(text: str, config: dict) -> dict:
-    """Проверяющий по логике: text-scope подмножество criteria_logic.md v1.0
-    (LOG: цель, непустое заключение, нумерованные разделы, отсутствие
-    бездоказательных маркеров в заключении). items несут коды LOG-xx."""
-    if "logic" in config.get("dry_run", {}).get("force_unavailable", []):
-        raise AgentUnavailable("dry-run force: logic")
+_LOGIC_MESSAGES = {
+    "goal": ("цель работы сформулирована", "цель работы не сформулирована"),
+    "conclusion_nonempty": ("заключение присутствует и не пустое",
+                            "заключение отсутствует или пустое"),
+    "numbered_sections": ("нумерованные разделы есть (аргументация структурирована)",
+                          "нет нумерованных разделов (аргументация не структурирована)"),
+    "no_baseless": (
+        "в заключении нет бездоказательных маркеров (очевидно/всем известно...)",
+        "в заключении бездоказательный маркер (очевидно/всем известно/...)",
+    ),
+}
 
+
+def _logic_evidence(text: str) -> dict:
+    """Детерминированные оффлайн-эвристики логики: {ключ: {ok, quote}}."""
     lines = _lines(text)
     text_low = text.lower()
     goal_ok = "цель" in text_low
@@ -194,42 +203,124 @@ def agent_logic(text: str, config: dict) -> dict:
     conclusion_text = "\n".join(lines[conclusion_idx + 1:]) if conclusion_idx is not None else ""
     numbered_ok = any(re.match(r"^\s*\d+\s+", ln) for ln in lines)
     no_baseless_ok = not _RE_BASELESS.search(conclusion_text)
+    bad_baseless = next((ln.strip() for ln in conclusion_text.splitlines()
+                         if _RE_BASELESS.search(ln)), "")
+    return {
+        "goal": {"ok": goal_ok,
+                 "quote": "" if goal_ok else "отсутствует: цель работы"},
+        "conclusion_nonempty": {
+            "ok": conclusion_ok,
+            "quote": "" if conclusion_ok else
+            ("отсутствует: Заключение" if conclusion_idx is None else lines[conclusion_idx]),
+        },
+        "numbered_sections": {
+            "ok": numbered_ok,
+            "quote": "" if numbered_ok else _quote(lines[0] if lines else ""),
+        },
+        "no_baseless": {
+            "ok": no_baseless_ok,
+            "quote": "" if no_baseless_ok else _quote(
+                bad_baseless or (conclusion_text.splitlines()[0] if conclusion_text else "")),
+        },
+    }
 
-    results = {"goal": goal_ok, "conclusion_nonempty": conclusion_ok,
-               "numbered_sections": numbered_ok, "no_baseless": no_baseless_ok}
+
+def _logic_agent_result(text: str, config: dict) -> dict:
+    """Встроенные критерии логики (criteria_logic.md, text-scope подмножество):
+    goal, conclusion_nonempty, numbered_sections, no_baseless."""
+    evidence = _logic_evidence(text)
+    results = {key: ev["ok"] for key, ev in evidence.items()}
     ok_weight = sum(w for k, w in WEIGHTS_LOGIC.items() if results[k])
     total_weight = sum(WEIGHTS_LOGIC.values())
     score = round(ok_weight / total_weight, 3) if total_weight else 1.0
-    status = "fail" if not conclusion_ok else "pass"
-
-    # цитата-якорь для каждого замечания — реальная строка текста (или «отсутствует»)
-    bad_baseless = next((ln.strip() for ln in conclusion_text.splitlines() if _RE_BASELESS.search(ln)), "")
-    quotes = {
-        "goal": "" if goal_ok else "отсутствует: цель работы",
-        "conclusion_nonempty": ("" if conclusion_ok else
-                                 ("отсутствует: Заключение" if conclusion_idx is None
-                                  else lines[conclusion_idx])),
-        "numbered_sections": "" if numbered_ok else _quote(lines[0] if lines else ""),
-        "no_baseless": "" if no_baseless_ok else _quote(bad_baseless or (conclusion_text.splitlines()[0] if conclusion_text else "")),
-    }
+    status = "fail" if not results["conclusion_nonempty"] else "pass"
     items = []
     for key, ok in results.items():
         code, severity = SEVERITY[key]
         items.append({
             "agent": "logic", "code": code, "status": "ok" if ok else "defect",
             "severity": severity, "weight": WEIGHTS_LOGIC[key],
-            "message": {
-                "goal": "цель работы сформулирована" if ok else "цель работы не сформулирована",
-                "conclusion_nonempty": "заключение присутствует и не пустое" if ok else "заключение отсутствует или пустое",
-                "numbered_sections": "нумерованные разделы есть (аргументация структурирована)" if ok else "нет нумерованных разделов (аргументация не структурирована)",
-                "no_baseless": "в заключении нет бездоказательных маркеров (очевидно/всем известно...)" if ok
-                               else "в заключении бездоказательный маркер (очевидно/всем известно/...)",
-            }[key],
-            "quote": quotes[key],
+            "message": _LOGIC_MESSAGES[key][0 if ok else 1],
+            "quote": evidence[key]["quote"],
             "confidence": 1.0 if ok else 0.5,
         })
     return {"agent": "logic", "status": status, "score": score, "items": items, "unavailable": False,
             "meta": {"criteria_version": "v1.0", "mode": "dry-run"}}
+
+
+def _custom_logic_rules(config: dict) -> Optional[dict]:
+    """Пользовательские правила логики из config (если загружены и разобраны)."""
+    custom = config.get("logic_rules") if isinstance(config, dict) else None
+    if isinstance(custom, dict) and isinstance(custom.get("rules"), dict) and custom["rules"]:
+        return custom
+    return None
+
+
+def _logic_rules_meta(custom: dict) -> dict:
+    meta = logic_rules_mod.summary(custom)
+    meta["codes"] = list((custom.get("rules") or {}).keys())[:logic_rules_mod.MAX_CRITERIA]
+    return meta
+
+
+def _agent_logic_custom(text: str, config: dict, custom: dict) -> dict:
+    """Dry-run с пользовательскими правилами: известные эвристики (LOG-01/04/08/09)
+    считаются по весам/тяжести из файла, остальные критерии помечаются
+    not_applicable (их проверяет только модель)."""
+    evidence = _logic_evidence(text)
+    items = []
+    evaluated = []
+    skipped = []
+    for code, rule in custom["rules"].items():
+        key = logic_rules_mod.OFFLINE_HEURISTICS.get(code)
+        weight = float(rule.get("weight") or 0.0)
+        severity = str(rule.get("severity") or "major")
+        if key and key in evidence:
+            ok = bool(evidence[key]["ok"])
+            evaluated.append((weight, ok))
+            items.append({
+                "agent": "logic", "code": code, "status": "ok" if ok else "defect",
+                "severity": severity, "weight": weight,
+                "message": _LOGIC_MESSAGES[key][0 if ok else 1],
+                "quote": evidence[key]["quote"],
+                "confidence": 1.0 if ok else 0.5,
+            })
+        else:
+            skipped.append(code)
+            items.append({
+                "agent": "logic", "code": code, "status": "not_applicable",
+                "severity": severity, "weight": 0.0,
+                "message": "оффлайн-режим: критерий проверяется только моделью "
+                           "(подключите провайдера в разделе «Модель»)",
+                "quote": "", "confidence": 0.0,
+            })
+    total_w = sum(w for w, _ in evaluated)
+    ok_w = sum(w for w, ok in evaluated if ok)
+    score = round(ok_w / total_w, 3) if total_w > 0 else 1.0
+    has_critical = any(it["status"] == "defect" and it["severity"] == "critical"
+                       for it in items)
+    meta = {
+        "criteria_version": "custom",
+        "mode": "dry-run",
+        "logic_rules": {
+            **_logic_rules_meta(custom),
+            "evaluated": len(evaluated),
+            "offline_skipped": skipped,
+        },
+    }
+    return {"agent": "logic", "status": "fail" if has_critical else "pass",
+            "score": score, "items": items, "unavailable": False, "meta": meta}
+
+
+def agent_logic(text: str, config: dict) -> dict:
+    """Проверяющий по логике: при загруженном файле правил (`config.logic_rules`)
+    применяются его критерии/веса/тяжести, иначе — встроенный text-scope
+    criteria_logic.md v1.0 (LOG-01/04/08/09)."""
+    if "logic" in config.get("dry_run", {}).get("force_unavailable", []):
+        raise AgentUnavailable("dry-run force: logic")
+    custom = _custom_logic_rules(config)
+    if custom is not None:
+        return _agent_logic_custom(text, config, custom)
+    return _logic_agent_result(text, config)
 
 
 # --- вызов агента: таймаут + один ретрай, при отказе — unavailable --------------
@@ -333,6 +424,46 @@ SYSTEM_PROMPTS = {
     ),
 }
 
+def _custom_logic_prompt(custom: dict) -> str:
+    """Системный промпт агента логики по загруженному файлу правил."""
+    rules = custom.get("rules") or {}
+    name = str(custom.get("name") or "logic_rules.md")
+    lines = [
+        "Ты — проверяющий логики студенческого отчёта.",
+        f"Проверь текст строго по критериям из загруженного файла правил «{name}» "
+        f"(критериев: {len(rules)}). Код — вес, тяжесть (severity) критерия:",
+    ]
+    for code, rule in rules.items():
+        criterion = str(rule.get("criterion") or "").strip()
+        if len(criterion) > 500:
+            criterion = criterion[:499].rstrip() + "…"
+        weight = float(rule.get("weight") or 0.0)
+        severity = str(rule.get("severity") or "major")
+        lines.append(f"- {code} — {weight:g}, {severity}: {criterion}")
+    lines += [
+        "Проверь каждый критерий из списка и верни отдельный элемент items с тем же кодом "
+        "(не добавляй коды, которых нет в списке, и не пропускай коды из списка).",
+        "Поле quote — ТОЧНАЯ дословная цитата из текста (до 200 символов) в месте нарушения; "
+        "если элемент отсутствует — напиши в quote «отсутствует: …». Не придумывай цитаты.",
+        "Верни ТОЛЬКО JSON без пояснений и markdown:",
+        '{"status":"pass|fail","score":0.0,"items":[{"code":"<код из списка>",'
+        '"status":"ok|defect","severity":"critical|major|minor","message":"кратко",'
+        '"quote":"цитата до 200 символов","confidence":0.0}]}',
+        "Правило: status=fail только при critical-дефекте; иначе pass. "
+        "score = доля выполненных весов (0..1). Учитывай тяжесть дефекта из файла правил. "
+        "Проверяй только то, что видно в тексте.",
+    ]
+    return "\n".join(lines)
+
+
+def _logic_code_meta(custom: dict) -> dict:
+    """CODE_META-совместимая карта для пользовательских правил логики."""
+    return {
+        code: ("logic", float(rule.get("weight") or 0.0), str(rule.get("severity") or "major"))
+        for code, rule in (custom.get("rules") or {}).items()
+    }
+
+
 RECHECK_SYSTEM_PROMPT = (
     "Ты — контролёр качества проверки студенческого отчёта. Тебе дают список замечаний "
     "(JSON) и текст отчёта. Для каждого замечания проверь, подтверждается ли оно текстом:\n"
@@ -365,24 +496,35 @@ def cloud_config(config: dict, api_key: str | None = None) -> dict:
     return cloud
 
 
-def normalize_cloud_verdict(agent: str, raw: str) -> dict:
-    """Привести JSON модели к внутреннему формату вердикта агента."""
+def normalize_cloud_verdict(agent: str, raw: str, code_meta: Optional[dict] = None,
+                            force_severity: bool = False) -> dict:
+    """Привести JSON модели к внутреннему формату вердикта агента.
+
+    `code_meta` подменяет CODE_META (пользовательские правила логики: свои коды,
+    веса и тяжести); при `force_severity` тяжесть берётся из правил, а не из
+    ответа модели.
+    """
     data = providers.parse_json_object(raw)
     items_in = data.get("items")
     if not isinstance(items_in, list):
         items_in = []
+    meta_map = CODE_META if code_meta is None else code_meta
 
     items = []
     for it in items_in:
         if not isinstance(it, dict):
             continue
         code = str(it.get("code") or "").strip().upper()
-        known = CODE_META.get(code)
+        known = meta_map.get(code)
         st = str(it.get("status") or "").strip().lower()
         ok = st in ("ok", "pass", "compliant", "yes", "true")
-        severity = str(it.get("severity") or (known[2] if known else "major")).strip().lower()
+        if force_severity:
+            # тяжесть из файла правил авторитетна; код вне файла не влияет на статус
+            severity = str(known[2]) if known else "major"
+        else:
+            severity = str(it.get("severity") or (known[2] if known else "major")).strip().lower()
         if severity not in ("critical", "major", "minor", "info"):
-            severity = "major"
+            severity = str(known[2]) if (force_severity and known) else "major"
         try:
             confidence = float(it.get("confidence", 0.7))
         except (TypeError, ValueError):
@@ -398,9 +540,9 @@ def normalize_cloud_verdict(agent: str, raw: str) -> dict:
             "confidence": round(max(0.0, min(1.0, confidence)), 2),
         })
 
-    known_items = [it for it in items if it["code"] in CODE_META]
-    total_w = sum(CODE_META[it["code"]][1] for it in known_items)
-    ok_w = sum(CODE_META[it["code"]][1] for it in known_items if it["status"] == "ok")
+    known_items = [it for it in items if it["code"] in meta_map]
+    total_w = sum(meta_map[it["code"]][1] for it in known_items)
+    ok_w = sum(meta_map[it["code"]][1] for it in known_items if it["status"] == "ok")
     score = data.get("score")
     try:
         score = float(score) if score is not None else (ok_w / total_w if total_w else 1.0)
@@ -450,27 +592,38 @@ def _chat_cached(messages: list[dict], cloud_cfg: dict, *, prefix: str, agent: s
 
 
 def _cloud_agent(name: str, text: str, cloud_cfg: dict, *,
-                 cache: Optional[TTLCache] = None, use_cache: bool = True) -> dict:
+                 cache: Optional[TTLCache] = None, use_cache: bool = True,
+                 logic_rules: Optional[dict] = None) -> dict:
     if not cloud_cfg.get("api_key"):
         raise RuntimeError("не указан ключ API (введите ключ в настройках или задайте CLOUD_AI_API_KEY)")
+    custom = (logic_rules if (name == "logic" and isinstance(logic_rules, dict)
+                              and logic_rules.get("rules")) else None)
+    system = _custom_logic_prompt(custom) if custom else SYSTEM_PROMPTS[name]
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPTS[name]},
+        {"role": "system", "content": system},
         {"role": "user", "content": f"Текст отчёта:\n\n{text}"},
     ]
     raw, cache_hit = _chat_cached(messages, cloud_cfg, prefix="chat", agent=name,
                                   cache=cache, use_cache=use_cache)
-    verdict = normalize_cloud_verdict(name, raw)
+    if custom:
+        verdict = normalize_cloud_verdict(name, raw, code_meta=_logic_code_meta(custom),
+                                          force_severity=True)
+    else:
+        verdict = normalize_cloud_verdict(name, raw)
     verdict["meta"] = {
         "mode": "cloud_ai",
         "provider": cloud_cfg.get("provider"),
         "model": cloud_cfg.get("model"),
         "cache_hit": cache_hit,
     }
+    if custom:
+        verdict["meta"]["logic_rules"] = _logic_rules_meta(custom)
     return verdict
 
 
 def recheck_cloud_verdict(agent: str, verdict: dict, text: str, cloud_cfg: dict, *,
-                          cache: Optional[TTLCache] = None, use_cache: bool = True) -> dict:
+                          cache: Optional[TTLCache] = None, use_cache: bool = True,
+                          code_meta: Optional[dict] = None) -> dict:
     """Второй проход (перепроверка): модель подтверждает или отклоняет замечания.
 
     Отклонённые замечания переводятся в `ok` (снимаются из findings), балл и
@@ -533,9 +686,11 @@ def recheck_cloud_verdict(agent: str, verdict: dict, text: str, cloud_cfg: dict,
         details.append({"code": target.get("code"), "quote": str(target.get("quote") or "")[:80],
                         "verdict": "reject" if is_reject else "confirm", "reason": reason})
 
-    known_items = [it for it in items if it.get("code") in CODE_META and CODE_META[it["code"]][0] == agent]
-    total_w = sum(CODE_META[it["code"]][1] for it in known_items)
-    ok_w = sum(CODE_META[it["code"]][1] for it in known_items if it.get("status") == "ok")
+    recheck_map = CODE_META if code_meta is None else code_meta
+    known_items = [it for it in items if it.get("code") in recheck_map
+                   and recheck_map[it["code"]][0] == agent]
+    total_w = sum(recheck_map[it["code"]][1] for it in known_items)
+    ok_w = sum(recheck_map[it["code"]][1] for it in known_items if it.get("status") == "ok")
     if total_w:
         verdict["score"] = round(ok_w / total_w, 3)
     has_critical = any(it.get("status") == "defect" and it.get("severity") == "critical" for it in items)
@@ -630,6 +785,8 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
         except (TypeError, ValueError):
             pass
     recheck_on = bool(config.get("recheck", False))
+    custom_logic = _custom_logic_rules(config)
+    custom_code_meta = _logic_code_meta(custom_logic) if custom_logic else None
 
     errors: list[str] = []
     fallback_agents: list[str] = []
@@ -650,7 +807,8 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
         cache_hit = False
         fallback = False
         try:
-            verdict = _cloud_agent(name, truncated, cloud_cfg, cache=cache, use_cache=use_cache)
+            verdict = _cloud_agent(name, truncated, cloud_cfg, cache=cache, use_cache=use_cache,
+                                   logic_rules=custom_logic)
             cache_hit = bool((verdict.get("meta") or {}).get("cache_hit"))
             if cache_hit:
                 _emit(on_event, "cache_hit", agent=name, label=label,
@@ -676,7 +834,10 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
             else:
                 try:
                     verdict = recheck_cloud_verdict(name, verdict, truncated, cloud_cfg,
-                                                    cache=cache, use_cache=use_cache)
+                                                    cache=cache, use_cache=use_cache,
+                                                    code_meta=(custom_code_meta
+                                                               if (name == "logic" and custom_logic)
+                                                               else None))
                     rc = (verdict.get("meta") or {}).get("recheck") or {}
                     _emit(on_event, "recheck_done", agent=name, label=label,
                           confirmed=int(rc.get("confirmed", 0)),
@@ -730,27 +891,30 @@ def _orchestrate_cloud(report_text: str, config: dict, report_path: str,
     if on_stage:
         on_stage("Формирование вердикта", 90)
 
+    meta = {
+        "version": "v1.0",
+        "mode": "cloud_ai",
+        "provider": cloud_cfg.get("provider"),
+        "model": cloud_cfg.get("model"),
+        "threshold_used": config["threshold"],
+        "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
+        "report": report_path,
+        "cloud_errors": errors,
+        "fallback_agents": fallback_agents,
+        "cache_hits": sum(1 for ag in (rd, logic) if (ag.get("meta") or {}).get("cache_hit")),
+        "recheck_used": recheck_on,
+        "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
+        "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
+    }
+    if custom_logic:
+        meta["logic_rules"] = _logic_rules_meta(custom_logic)
     return {
         "status": verdict["status"],
         "scores": {"rd": float(rd["score"]), "logic": float(logic["score"]),
                    "total": verdict["total"]},
         "findings": findings,
         "partial": bool(rd.get("unavailable") or logic.get("unavailable")),
-        "meta": {
-            "version": "v1.0",
-            "mode": "cloud_ai",
-            "provider": cloud_cfg.get("provider"),
-            "model": cloud_cfg.get("model"),
-            "threshold_used": config["threshold"],
-            "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
-            "report": report_path,
-            "cloud_errors": errors,
-            "fallback_agents": fallback_agents,
-            "cache_hits": sum(1 for ag in (rd, logic) if (ag.get("meta") or {}).get("cache_hit")),
-            "recheck_used": recheck_on,
-            "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
-            "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
-        },
+        "meta": meta,
     }
 
 
@@ -826,22 +990,26 @@ def orchestrate(report_text: str, config: dict, report_path: str = "",
     if on_stage:
         on_stage("Формирование вердикта", 90)
 
+    meta = {
+        "version": "v1.0",
+        "mode": config.get("mode", "dry-run"),
+        "threshold_used": config["threshold"],
+        "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
+        "report": report_path,
+        "fallback_agents": [],
+        "cache_hits": 0,
+        "recheck_used": recheck_on,
+        "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
+        "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
+    }
+    custom_logic = _custom_logic_rules(config)
+    if custom_logic:
+        meta["logic_rules"] = _logic_rules_meta(custom_logic)
     return {
         "status": verdict["status"],
         "scores": {"rd": float(rd["score"]), "logic": float(logic["score"]),
                    "total": verdict["total"]},
         "findings": findings,
         "partial": bool(rd.get("unavailable") or logic.get("unavailable")),
-        "meta": {
-            "version": "v1.0",
-            "mode": config.get("mode", "dry-run"),
-            "threshold_used": config["threshold"],
-            "weights_used": {"rd": config["weights"]["rd"], "logic": config["weights"]["logic"]},
-            "report": report_path,
-            "fallback_agents": [],
-            "cache_hits": 0,
-            "recheck_used": recheck_on,
-            "checks": {"rd": _checks_summary(rd), "logic": _checks_summary(logic)},
-            "agent_meta": {"rd": rd.get("meta") or {}, "logic": logic.get("meta") or {}},
-        },
+        "meta": meta,
     }

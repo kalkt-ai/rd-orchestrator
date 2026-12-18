@@ -133,12 +133,24 @@ class HistoryStore:
                 partial INTEGER NOT NULL DEFAULT 0,
                 text_chars INTEGER,
                 duration_ms INTEGER,
+                logic_rules_name TEXT NOT NULL DEFAULT '',
+                logic_rules_sha TEXT NOT NULL DEFAULT '',
+                logic_rules_count INTEGER NOT NULL DEFAULT 0,
                 result_json TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_history_created ON history(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_history_status ON history(status);
             """
         )
+        # миграция существующей БД (logs/history.db прошлых версий)
+        cols = {str(r[1]) for r in self._conn.execute("PRAGMA table_info(history)").fetchall()}
+        for col, ddl in (
+            ("logic_rules_name", "TEXT NOT NULL DEFAULT ''"),
+            ("logic_rules_sha", "TEXT NOT NULL DEFAULT ''"),
+            ("logic_rules_count", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col not in cols:
+                self._conn.execute(f"ALTER TABLE history ADD COLUMN {col} {ddl}")
 
     def _prune_locked(self) -> None:
         if self.max_history > 0:
@@ -172,24 +184,34 @@ class HistoryStore:
                     file_size: Optional[int] = None, provider: str = "", model: str = "",
                     recheck: bool = False, use_cache: bool = True,
                     text_chars: Optional[int] = None, status: str = "queued",
-                    created_at: Optional[float] = None) -> int:
+                    created_at: Optional[float] = None,
+                    logic_rules_name: str = "", logic_rules_sha: str = "",
+                    logic_rules_count: int = 0) -> int:
         now = time.time() if created_at is None else float(created_at)
         clean_name = _clip(redact(file_name), 255)
         clean_source = _clip(source, 40) or "text"
         clean_provider = _clip(redact(provider), 60)
         clean_model = _clip(redact(model), 160)
+        clean_rules_name = _clip(redact(logic_rules_name), 255)
+        clean_rules_sha = _clip(logic_rules_sha or "", 64)
+        try:
+            rules_count = max(0, int(logic_rules_count or 0))
+        except (TypeError, ValueError):
+            rules_count = 0
         with self._lock:
             cur = self._conn.execute(
                 """
                 INSERT INTO history (
                     job_id, created_at, status, file_name, source, file_size,
-                    provider, model, recheck, use_cache, text_chars
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    provider, model, recheck, use_cache, text_chars,
+                    logic_rules_name, logic_rules_sha, logic_rules_count
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (str(job_id or ""), now, str(status or "queued"), clean_name, clean_source,
                  int(file_size) if file_size is not None else None,
                  clean_provider, clean_model, int(bool(recheck)), int(bool(use_cache)),
-                 int(text_chars) if text_chars is not None else None),
+                 int(text_chars) if text_chars is not None else None,
+                 clean_rules_name, clean_rules_sha, rules_count),
             )
             self._prune_locked()
             self._conn.commit()
@@ -250,6 +272,13 @@ class HistoryStore:
                     text_chars = None
             if text_chars is None:
                 text_chars = row["text_chars"]
+            logic_meta = meta.get("logic_rules") if isinstance(meta.get("logic_rules"), dict) else {}
+            rules_name = str(logic_meta.get("name") or row["logic_rules_name"] or "")
+            rules_sha = str(logic_meta.get("sha256") or row["logic_rules_sha"] or "")
+            try:
+                rules_count = int(logic_meta.get("criteria") or row["logic_rules_count"] or 0)
+            except (TypeError, ValueError):
+                rules_count = int(row["logic_rules_count"] or 0)
             try:
                 result_json = json.dumps(payload, ensure_ascii=False, default=str)
             except Exception:  # noqa: BLE001 — результат всё равно фиксируем в истории
@@ -259,14 +288,17 @@ class HistoryStore:
                 UPDATE history SET status=?, finished_at=?, error=NULL,
                     provider=?, model=?, rd=?, logic=?, total=?,
                     findings_count=?, critical_count=?, major_count=?, minor_count=?, info_count=?,
-                    cache_hits=?, partial=?, text_chars=?, duration_ms=?, result_json=?
+                    cache_hits=?, partial=?, text_chars=?, duration_ms=?, result_json=?,
+                    logic_rules_name=?, logic_rules_sha=?, logic_rules_count=?
                 WHERE id=?
                 """,
                 (status, now, _clip(redact(provider), 60), _clip(redact(model), 160),
                  _num(scores.get("rd")), _num(scores.get("logic")), _num(scores.get("total")),
                  len(findings), sev["critical"], sev["major"], sev["minor"], sev["info"],
                  cache_hits, partial, text_chars,
-                 int(duration_ms) if duration_ms is not None else None, result_json, hid),
+                 int(duration_ms) if duration_ms is not None else None, result_json,
+                 _clip(redact(rules_name), 255), _clip(rules_sha or "", 64),
+                 max(0, rules_count), hid),
             )
             self._conn.commit()
             return self._history_entry_locked(hid)
@@ -302,6 +334,9 @@ class HistoryStore:
             "partial": bool(row["partial"]),
             "text_chars": row["text_chars"],
             "duration_ms": row["duration_ms"],
+            "logic_rules_name": row["logic_rules_name"] or "",
+            "logic_rules_sha256": row["logic_rules_sha"] or "",
+            "logic_rules_count": int(row["logic_rules_count"] or 0),
             "has_report": bool(row["result_json"]),
         }
         if include_payload:
@@ -354,7 +389,7 @@ class HistoryStore:
             def _match(entry: Dict[str, Any]) -> bool:
                 hay = " ".join(str(entry.get(k) or "") for k in (
                     "file_name", "provider", "model", "status", "source", "error",
-                    "job_id",
+                    "job_id", "logic_rules_name",
                 )).casefold()
                 return needle in hay
             entries = [e for e in entries if _match(e)]

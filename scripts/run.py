@@ -28,6 +28,7 @@ except ImportError:  # pragma: no cover — requirements.txt содержит py
     yaml = None  # type: ignore
 
 from extract_text import extract_text
+import logic_rules
 from orchestrate import orchestrate
 
 
@@ -73,6 +74,9 @@ def main() -> int:
                         help="перепроверка замечаний моделью (второй проход, медленнее)")
     parser.add_argument("--no-cache", action="store_true",
                         help="не использовать кэш ответов модели")
+    parser.add_argument("--logic-rules", default=None, metavar="FILE",
+                        help="файл правил для агента логики (.md/.txt, UTF-8; "
+                             "формат таблицы как в skills/criteria_logic.md)")
     parser.add_argument("--pdf", default=None, help="сохранить PDF-отчёт по указанному пути")
     args = parser.parse_args()
 
@@ -90,6 +94,12 @@ def main() -> int:
         cfg_cache = config.get("cache") if isinstance(config.get("cache"), dict) else {}
         cfg_cache["enabled"] = False
         config["cache"] = cfg_cache
+    if args.logic_rules:
+        try:
+            config["logic_rules"] = logic_rules.load_rules_file(args.logic_rules)
+        except logic_rules.RulesError as exc:
+            print(f"error: файл правил логики: {exc}", file=sys.stderr)
+            return 2
 
     report_path = Path(args.report)
     if report_path.exists():
